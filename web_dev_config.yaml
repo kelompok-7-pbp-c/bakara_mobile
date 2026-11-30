@@ -1,0 +1,5 @@
+# Port tetap untuk `flutter run -d chrome`, supaya cocok dengan
+# CSRF_TRUSTED_ORIGINS di Django (http://localhost:5050; port 5000 dipakai AirPlay di macOS) dan callback SSO UI.
+server:
+  host: localhost
+  port: 5050

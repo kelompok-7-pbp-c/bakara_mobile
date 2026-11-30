@@ -5,12 +5,13 @@ import 'package:provider/provider.dart';
 import 'screens/login_page.dart';
 import 'screens/profile_page.dart';
 import 'services/bakara_request.dart';
+import 'theme/bakara_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final request = BakaraRequest();
-  // Memuat cookie sesi yang tersimpan, supaya user tetap login setelah restart.
-  await request.init();
+  // Cek sesi tersimpan ke server, supaya tetap login setelah app/browser dibuka ulang.
+  await request.restoreSession();
   runApp(BakaraApp(request: request));
 }
 
@@ -24,16 +25,14 @@ class BakaraApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         // Satu instance yang sama, bisa diambil sebagai CookieRequest (gaya
-        // tutorial) maupun BakaraRequest (untuk patchJson/putJson/delete).
+        // tutorial) maupun BakaraRequest (untuk patchJson/sendMultipart/SSO).
         Provider<BakaraRequest>.value(value: request),
         Provider<CookieRequest>.value(value: request),
       ],
       child: MaterialApp(
         title: 'Bakara',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E3A8A)),
-        ),
+        theme: buildBakaraTheme(),
         home: request.loggedIn ? const ProfilePage() : const LoginPage(),
       ),
     );

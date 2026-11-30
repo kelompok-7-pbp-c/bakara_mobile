@@ -38,6 +38,10 @@ dependencies:
   provider: ^6.1.5+1
   http: ^1.6.0
   shared_preferences: ^2.5.6
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.3
+  flutter_web_auth_2: ^6.1.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -91,3 +95,28 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  # Aset & font disamakan dengan website Bakara (static/img, Google Fonts).
+  assets:
+    - assets/images/logo-bakara.png
+    - assets/fonts/OFL.txt
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-800.ttf
+          weight: 800

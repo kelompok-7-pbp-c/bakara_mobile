@@ -1,132 +1,157 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../models/profile.dart';
-import '../services/api_errors.dart';
 import '../services/bakara_request.dart';
+import '../theme/bakara_theme.dart';
+import '../widgets/bakara_widgets.dart';
 import 'edit_profile_page.dart';
 import 'login_page.dart';
+import 'navigation.dart';
 
+/// Sama dengan templates/profil.html di web.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.messages = const []});
+
+  final List<FlashMessage> messages;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  late Future<Profile> _profile;
+  Profile? _profile;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _profile = _fetch();
+    // Tampilkan dulu data dari respons login, lalu segarkan dari server.
+    final cached = context.read<BakaraRequest>().jsonData['profile'];
+    if (cached is Map) _profile = Profile.fromJson(Map<String, dynamic>.from(cached));
+    _load();
   }
 
-  Future<Profile> _fetch() async {
-    final response = await context.read<BakaraRequest>().get(ApiConfig.profile);
-    if (response is Map && response['status'] == true) {
-      return Profile.fromJson(Map<String, dynamic>.from(response['profile']));
-    }
-    throw Exception(describeApiError(response, fallback: 'Gagal memuat profil.'));
-  }
-
-  void _reload() => setState(() => _profile = _fetch());
-
-  Future<void> _logout() async {
+  Future<void> _load() async {
     final request = context.read<BakaraRequest>();
-    final response = await request.logout(ApiConfig.logout);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(describeApiError(response, fallback: 'Logout berhasil.'))),
-    );
-    Navigator.pushAndRemoveUntil(context,
-        MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+    try {
+      final response = await request.get(ApiConfig.profile);
+      if (!mounted) return;
+      if (response is Map && response['status'] == true) {
+        setState(() {
+          _profile = Profile.fromJson(Map<String, dynamic>.from(response['profile']));
+          _error = null;
+        });
+      } else {
+        // Sesi habis: sama seperti @login_required di web.
+        request.loggedIn = false;
+        goTo(context, const LoginPage());
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Tidak dapat terhubung ke server Bakara.');
+    }
   }
 
-  Future<void> _edit(Profile profile) async {
-    final changed = await Navigator.push<bool>(context,
-        MaterialPageRoute(builder: (_) => EditProfilePage(profile: profile)));
-    if (changed == true) _reload();
+  Future<void> _openWhatsapp(String link) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak bisa membuka WhatsApp.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil'),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), tooltip: 'Keluar', onPressed: _logout),
+    final p = _profile;
+    final header = BakaraHeader(
+      username: p?.username ?? '',
+      photoUrl: p?.photo,
+      onLogout: () => logoutAndGoToLogin(context),
+      onAvatar: _load,
+    );
+
+    if (p == null) {
+      return AuthPage(header: header, messages: widget.messages, children: [
+        if (_error == null)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          BakaraAlert(FlashMessage.error(_error!)),
+          BakaraButton(label: 'Coba lagi', onPressed: _load),
         ],
-      ),
-      body: FutureBuilder<Profile>(
-        future: _profile,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(snapshot.error.toString().replaceFirst('Exception: ', ''),
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _reload, child: const Text('Coba lagi')),
-                ]),
-              ),
-            );
-          }
-          final p = snapshot.data!;
-          return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                CircleAvatar(
-                  radius: 48,
-                  backgroundImage: p.photo != null ? NetworkImage(p.photo!) : null,
-                  child: p.photo == null ? const Icon(Icons.person, size: 48) : null,
-                ),
-                const SizedBox(height: 12),
-                Text(p.fullName.isEmpty ? p.username : p.fullName,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge),
-                Text('@${p.username} · ${p.email}', textAlign: TextAlign.center),
-                if (!p.isComplete)
-                  Card(
-                    margin: const EdgeInsets.only(top: 16),
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('Profil belum lengkap. Lengkapi nama, fakultas, '
-                          'angkatan, dan WhatsApp agar bisa bertransaksi.'),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                _row('Fakultas', p.facultyName),
-                _row('Angkatan', p.angkatan?.toString() ?? ''),
-                _row('WhatsApp', p.whatsapp),
-                _row('ID LINE', p.lineId),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => _edit(p),
-                  icon: const Icon(Icons.edit),
-                  label: const Text('Ubah profil'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      ]);
+    }
+
+    return AuthPage(
+      header: header,
+      messages: [...widget.messages, if (_error != null) FlashMessage.error(_error!)],
+      children: [
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: ProfileAvatar(username: p.username, photoUrl: p.photo),
+          ),
+        ),
+        AuthTitle('Profil Saya', '@${p.username} · ${p.email}'),
+        if (!p.isComplete)
+          const BakaraAlert(FlashMessage.info('Profil kamu belum lengkap. Yuk lengkapi dulu!')),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(children: [
+            _row('Nama lengkap', p.fullName),
+            _row('Fakultas', p.facultyName),
+            _row('Angkatan', p.angkatan?.toString() ?? ''),
+            _row('WhatsApp', p.whatsapp,
+                onTap: p.whatsapp.isEmpty || p.whatsappLink.isEmpty
+                    ? null
+                    : () => _openWhatsapp(p.whatsappLink)),
+            _row('ID LINE', p.lineId),
+          ]),
+        ),
+        BakaraButton(
+          label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
+          onPressed: () => goTo(context, EditProfilePage(profile: p)),
+        ),
+      ],
     );
   }
 
-  Widget _row(String label, String value) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        subtitle: Text(value.isEmpty ? '-' : value),
-      );
+  /// `.profile-row`: label di kiri, nilai tebal di kanan, "—" bila kosong.
+  Widget _row(String label, String value, {VoidCallback? onTap}) {
+    final text = Text(
+      value.isEmpty ? '—' : value,
+      textAlign: TextAlign.right,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: BakaraColors.primary,
+        decoration: onTap != null ? TextDecoration.underline : null,
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: BakaraColors.border)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 14, color: BakaraColors.secondary)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: onTap == null
+                ? text
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: InkWell(onTap: onTap, child: text),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }

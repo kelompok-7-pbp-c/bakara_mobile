@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
@@ -13,7 +17,7 @@ import '../config/api_config.dart';
 /// bawaan tidak mengirimnya, sehingga kelas ini:
 ///   * mengambil token dari `/api/v1/auth/csrf/` sebelum request pertama,
 ///   * memperbarui token setelah login (Django merotasi token saat login),
-///   * menambah method `patchJson`, `putJson`, dan `delete`.
+///   * menambah method `patchJson`, `putJson`, `delete`, dan `sendMultipart`.
 ///
 /// Instance yang sama didaftarkan di Provider sebagai `CookieRequest` dan
 /// `BakaraRequest`, jadi kode ala tutorial (`context.watch<CookieRequest>()`)
@@ -23,6 +27,70 @@ class BakaraRequest extends CookieRequest {
 
   final String baseUrl;
   final http.Client _client = http.Client();
+
+  /// Skema deep link aplikasi (sama dengan MOBILE_SSO_APP_SCHEME di Django
+  /// dan intent-filter CallbackActivity di AndroidManifest.xml).
+  static const String ssoCallbackScheme = 'bakara';
+  static const String ssoFailedMessage = 'Login SSO UI gagal. Silakan coba lagi.';
+
+  /// Cek ke server apakah sesi tersimpan masih berlaku. Di Flutter web cookie
+  /// dipegang browser, jadi status login hanya bisa diketahui lewat server.
+  Future<bool> restoreSession() async {
+    await init();
+    try {
+      final response = await get(ApiConfig.profile).timeout(const Duration(seconds: 8));
+      loggedIn = response is Map && response['status'] == true;
+      if (loggedIn) jsonData = Map<String, dynamic>.from(response);
+    } catch (_) {
+      // Server tidak bisa dihubungi: pakai status dari cookie tersimpan.
+    }
+    return loggedIn;
+  }
+
+  /// Login SSO UI. Membuka halaman SSO UI (tab baru di web, in-app browser di
+  /// Android/iOS), lalu menukar kode sekali pakai dengan sesi login (PKCE).
+  ///
+  /// Mengembalikan respons login (`status`, `message`, `level`, `user`, ...),
+  /// atau `null` jika pengguna membatalkan.
+  Future<Map<String, dynamic>?> loginWithSso() async {
+    // Tanpa `await` sebelum membuka halaman SSO agar tidak diblokir popup blocker.
+    final verifier = _randomVerifier();
+    final challenge =
+        base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+    final redirectUri =
+        kIsWeb ? '${Uri.base.origin}/auth.html' : '$ssoCallbackScheme://sso';
+    final url = Uri.parse(_url(ApiConfig.ssoLogin)).replace(queryParameters: {
+      'redirect_uri': redirectUri,
+      'code_challenge': challenge,
+    });
+
+    final String callback;
+    try {
+      callback = await FlutterWebAuth2.authenticate(
+        url: url.toString(),
+        callbackUrlScheme: ssoCallbackScheme,
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELED') return null;
+      rethrow;
+    }
+
+    final code = Uri.parse(callback).queryParameters['code'];
+    if (code == null || code.isEmpty) {
+      return {'status': false, 'message': ssoFailedMessage};
+    }
+    final response = await login(ApiConfig.ssoExchange, {
+      'code': code,
+      'code_verifier': verifier,
+    });
+    return Map<String, dynamic>.from(response as Map);
+  }
+
+  static String _randomVerifier() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return base64Url.encode(bytes).replaceAll('=', ''); // 43 karakter
+  }
 
   String _url(String pathOrUrl) =>
       pathOrUrl.startsWith('http') ? pathOrUrl : '$baseUrl$pathOrUrl';
@@ -80,9 +148,10 @@ class BakaraRequest extends CookieRequest {
   Future<dynamic> post(String url, dynamic data) =>
       _withCsrf(() => super.post(_url(url), data));
 
+  /// Bisa diberi Map atau String JSON (CookieRequest asli hanya String).
   @override
-  Future<dynamic> postJson(String url, dynamic data) =>
-      _withCsrf(() => super.postJson(_url(url), data));
+  Future<dynamic> postJson(String url, dynamic data) => _withCsrf(
+      () => super.postJson(_url(url), data is String ? data : jsonEncode(data)));
 
   @override
   Future<dynamic> logout(String url) async {
@@ -104,16 +173,37 @@ class BakaraRequest extends CookieRequest {
   Future<dynamic> delete(String url) =>
       _withCsrf(() => _send('DELETE', url, null));
 
-  Future<dynamic> _send(String method, String url, dynamic data) async {
-    if (kIsWeb) {
-      dynamic c = _client;
-      c.withCredentials = true;
-    }
+  /// Kirim form multipart (mis. upload foto profil). [files] berisi
+  /// nama field → (nama file, isi file).
+  Future<dynamic> sendMultipart(
+    String method,
+    String url, {
+    Map<String, String> fields = const {},
+    Map<String, (String filename, List<int> bytes)> files = const {},
+  }) =>
+      _withCsrf(() {
+        final request = http.MultipartRequest(method, Uri.parse(_url(url)))
+          ..headers.addAll(headers)
+          ..fields.addAll(fields);
+        files.forEach((field, file) => request.files
+            .add(http.MultipartFile.fromBytes(field, file.$2, filename: file.$1)));
+        return _dispatch(request);
+      });
+
+  Future<dynamic> _send(String method, String url, dynamic data) {
     final request = http.Request(method, Uri.parse(_url(url)))
       ..headers.addAll(headers);
     if (data != null) {
       request.headers['Content-Type'] = 'application/json; charset=UTF-8';
       request.body = data is String ? data : jsonEncode(data);
+    }
+    return _dispatch(request);
+  }
+
+  Future<dynamic> _dispatch(http.BaseRequest request) async {
+    if (kIsWeb) {
+      dynamic c = _client;
+      c.withCredentials = true;
     }
     final response = await http.Response.fromStream(await _client.send(request));
     if (response.body.isEmpty) return <String, dynamic>{};

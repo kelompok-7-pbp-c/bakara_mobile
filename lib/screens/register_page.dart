@@ -1,10 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/api_config.dart';
 import '../services/api_errors.dart';
 import '../services/bakara_request.dart';
+import '../widgets/bakara_widgets.dart';
+import 'login_page.dart';
+import 'navigation.dart';
 
+/// Sama dengan templates/register.html (RegisterForm) di web.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -13,96 +19,114 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _fullName = TextEditingController();
   final _username = TextEditingController();
   final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _passwordConfirm = TextEditingController();
+  final _password1 = TextEditingController();
+  final _password2 = TextEditingController();
+  ApiErrors _errors = ApiErrors.empty;
   bool _loading = false;
 
   @override
   void dispose() {
-    for (final c in [_fullName, _username, _email, _password, _passwordConfirm]) {
+    for (final c in [_username, _email, _password1, _password2]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _loading = true);
-    final request = context.read<BakaraRequest>();
+    final data = {
+      'username': _username.text.trim(),
+      'email': _email.text.trim(),
+      'password1': _password1.text,
+      'password2': _password2.text,
+    };
+    final empty = data.entries.where((e) => e.value.isEmpty).map((e) => e.key);
+    if (empty.isNotEmpty) {
+      setState(() => _errors =
+          ApiErrors({for (final f in empty) f: [requiredFieldMessage]}, const []));
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _errors = ApiErrors.empty;
+    });
     try {
-      final response = await request.postJson(ApiConfig.register, {
-        'full_name': _fullName.text.trim(),
-        'username': _username.text.trim(),
-        'email': _email.text.trim(),
-        'password': _password.text,
-        'password_confirm': _passwordConfirm.text,
-      });
+      final response =
+          await context.read<BakaraRequest>().postJson(ApiConfig.register, jsonEncode(data));
       if (!mounted) return;
       if (response['status'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Registrasi berhasil. Silakan masuk.')),
-        );
-        Navigator.pop(context);
-      } else {
-        _showError(describeApiError(response, fallback: 'Registrasi gagal.'));
+        goTo(context,
+            const LoginPage(messages: [FlashMessage.success('Akun berhasil dibuat! Silakan masuk.')]));
+        return;
       }
-    } catch (e) {
-      if (mounted) _showError('Tidak bisa terhubung ke server ($e).');
+      setState(() => _errors = ApiErrors.fromResponse(response));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errors = ApiErrors(const {}, ['Tidak dapat terhubung ke server Bakara.']));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Widget _field(TextEditingController controller, String label,
-      {bool obscure = false, String? Function(String?)? validator}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscure,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        validator: validator ?? (v) => (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Daftar')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _field(_fullName, 'Nama lengkap', validator: (_) => null),
-              _field(_username, 'Username'),
-              _field(_email, 'Email UI (@ui.ac.id)'),
-              _field(_password, 'Password', obscure: true),
-              _field(_passwordConfirm, 'Konfirmasi password', obscure: true,
-                  validator: (v) => v != _password.text ? 'Password tidak sama' : null),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _submit,
-                child: _loading
-                    ? const SizedBox(height: 20, width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Daftar'),
-              ),
-            ],
+    return AuthPage(
+      header: BakaraHeader(onLogin: () => goTo(context, const LoginPage())),
+      children: [
+        const AuthTitle('Daftar', 'Buat akun Bakara dengan email UI kamu.'),
+        for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
+        // Label & teks bantuan diambil persis dari RegisterForm (Django).
+        FormGroup(
+          label: 'Username',
+          help: const ['Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.'],
+          errors: _errors.of('username'),
+          child: TextField(
+            controller: _username,
+            maxLength: 150,
+            autocorrect: false,
+            decoration: const InputDecoration(counterText: ''),
           ),
         ),
-      ),
+        FormGroup(
+          label: 'Email UI',
+          help: const ['Gunakan email @ui.ac.id kamu.'],
+          errors: _errors.of('email'),
+          child: TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+          ),
+        ),
+        FormGroup(
+          label: 'Password',
+          help: const [
+            'Your password can’t be too similar to your other personal information.',
+            'Your password must contain at least 8 characters.',
+            'Your password can’t be a commonly used password.',
+            'Your password can’t be entirely numeric.',
+          ],
+          errors: _errors.of('password1') + _errors.of('password'),
+          child: TextField(controller: _password1, obscureText: true),
+        ),
+        FormGroup(
+          label: 'Password confirmation',
+          help: const ['Enter the same password as before, for verification.'],
+          errors: _errors.of('password2') + _errors.of('password_confirm'),
+          child: TextField(
+            controller: _password2,
+            obscureText: true,
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        BakaraButton(label: 'Daftar', loading: _loading, onPressed: _submit),
+        AuthSwitch(
+          text: 'Sudah punya akun?',
+          link: 'Masuk',
+          onTap: () => goTo(context, const LoginPage()),
+        ),
+      ],
     );
   }
 }

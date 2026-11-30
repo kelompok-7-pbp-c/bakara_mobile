@@ -27,6 +27,8 @@ class ApiConfig {
   static const String register = '/api/v1/auth/register/';
   static const String logout = '/api/v1/auth/logout/';
   static const String profile = '/api/v1/auth/profile/';
+  static const String ssoLogin = '/api/v1/auth/sso/login/';
+  static const String ssoExchange = '/api/v1/auth/sso/exchange/';
 
   // Modul lain (sudah ada di web)
   static const String barang = '/api/v1/barang/';

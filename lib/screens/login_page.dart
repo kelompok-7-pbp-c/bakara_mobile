@@ -4,111 +4,145 @@ import 'package:provider/provider.dart';
 import '../config/api_config.dart';
 import '../services/api_errors.dart';
 import '../services/bakara_request.dart';
+import '../widgets/bakara_widgets.dart';
+import 'navigation.dart';
 import 'profile_page.dart';
 import 'register_page.dart';
 
+/// Sama dengan templates/login.html di web.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.messages = const []});
+
+  final List<FlashMessage> messages;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _identifier = TextEditingController();
+  final _username = TextEditingController();
   final _password = TextEditingController();
+  late List<FlashMessage> _messages = widget.messages;
+  ApiErrors _errors = ApiErrors.empty;
   bool _loading = false;
+
+  // SSO: di web tab SSO bisa ditutup tanpa kabar, jadi percobaan lama
+  // diabaikan bila pengguna menekan tombol lagi.
+  int _ssoAttempt = 0;
+  bool _ssoWaiting = false;
 
   @override
   void dispose() {
-    _identifier.dispose();
+    _username.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _loading = true);
+    final username = _username.text.trim();
+    final password = _password.text;
+    if (username.isEmpty || password.isEmpty) {
+      setState(() => _errors = ApiErrors({
+            if (username.isEmpty) 'username': [requiredFieldMessage],
+            if (password.isEmpty) 'password': [requiredFieldMessage],
+          }, const []));
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _errors = ApiErrors.empty;
+    });
     final request = context.read<BakaraRequest>();
-    final identifier = _identifier.text.trim();
     try {
+      // Server menerima username atau email pada field `username`.
       final response = await request.login(ApiConfig.login, {
-        // Server menerima username atau email.
-        if (identifier.contains('@')) 'email': identifier else 'username': identifier,
-        'password': _password.text,
+        'username': username,
+        'password': password,
       });
       if (!mounted) return;
       if (request.loggedIn) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] ?? 'Login berhasil.')),
-        );
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const ProfilePage()),
-        );
-      } else {
-        _showError(describeApiError(response, fallback: 'Login gagal.'));
+        goTo(context, ProfilePage(messages: [FlashMessage.success(response['message'])]));
+        return;
       }
-    } catch (e) {
-      if (mounted) _showError('Tidak bisa terhubung ke server ($e).');
+      setState(() => _errors = ApiErrors.fromResponse(response));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errors = ApiErrors(const {}, ['Tidak dapat terhubung ke server Bakara.']));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _loginSso() async {
+    final attempt = ++_ssoAttempt;
+    setState(() {
+      _ssoWaiting = true;
+      _messages = const [];
+    });
+    final request = context.read<BakaraRequest>();
+    try {
+      final response = await request.loginWithSso();
+      if (!mounted || attempt != _ssoAttempt) return;
+      if (response == null) return; // dibatalkan
+      if (request.loggedIn && response['status'] == true) {
+        goTo(context, ProfilePage(messages: [
+          FlashMessage(response['level'] ?? 'success', response['message']),
+        ]));
+        return;
+      }
+      setState(() => _messages = const [FlashMessage.error(BakaraRequest.ssoFailedMessage)]);
+    } catch (_) {
+      if (mounted && attempt == _ssoAttempt) {
+        setState(() => _messages = const [FlashMessage.error(BakaraRequest.ssoFailedMessage)]);
+      }
+    } finally {
+      if (mounted && attempt == _ssoAttempt) setState(() => _ssoWaiting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Masuk')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Bakara', style: Theme.of(context).textTheme.headlineMedium,
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _identifier,
-                  decoration: const InputDecoration(
-                    labelText: 'Username atau email UI', border: OutlineInputBorder()),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Password', border: OutlineInputBorder()),
-                  validator: (v) => (v == null || v.isEmpty) ? 'Wajib diisi' : null,
-                  onFieldSubmitted: (_) => _submit(),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _loading ? null : _submit,
-                  child: _loading
-                      ? const SizedBox(height: 20, width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Masuk'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const RegisterPage())),
-                  child: const Text('Belum punya akun? Daftar'),
-                ),
-              ],
-            ),
+    return AuthPage(
+      header: BakaraHeader(onLogin: () {}),
+      messages: _messages,
+      children: [
+        const AuthTitle('Masuk', 'Selamat datang kembali di Bakara!'),
+        for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
+        FormGroup(
+          label: 'Username atau Email',
+          errors: _errors.of('username') + _errors.of('email'),
+          child: TextField(
+            controller: _username,
+            autocorrect: false,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.username],
           ),
         ),
-      ),
+        FormGroup(
+          label: 'Password',
+          errors: _errors.of('password'),
+          child: TextField(
+            controller: _password,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        BakaraButton(label: 'Masuk', loading: _loading, onPressed: _submit),
+        const AuthDivider(),
+        BakaraButton(
+          label: _ssoWaiting ? 'Menunggu login SSO UI…' : 'Masuk dengan SSO UI',
+          ghost: true,
+          onPressed: _loading ? null : _loginSso,
+        ),
+        AuthSwitch(
+          text: 'Belum punya akun?',
+          link: 'Daftar sekarang',
+          onTap: () => goTo(context, const RegisterPage()),
+        ),
+      ],
     );
   }
 }
