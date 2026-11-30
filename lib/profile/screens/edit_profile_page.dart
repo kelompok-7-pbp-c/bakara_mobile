@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
-import '../config/api_config.dart';
-import '../models/profile.dart';
-import '../services/api_errors.dart';
-import '../services/bakara_request.dart';
-import '../theme/bakara_theme.dart';
-import '../widgets/bakara_widgets.dart';
-import 'navigation.dart';
+import '../../config/api_config.dart';
+import '../../models/profile.dart';
+import '../../services/api_errors.dart';
+import '../../services/bakara_request.dart';
+import '../../core/theme/bakara_theme.dart';
+import '../../widgets/bakara_widgets.dart';
+import '../../auth/auth_navigation.dart';
 import 'profile_page.dart';
 
 /// Sama dengan templates/profil_edit.html (ProfileForm) di web. Dikirim
@@ -117,12 +117,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     return AuthPage(
-      header: BakaraHeader(
-        username: p.username,
-        photoUrl: p.photo,
-        onLogout: () => logoutAndGoToLogin(context),
-        onAvatar: () => goTo(context, const ProfilePage()),
-      ),
       children: [
         const AuthTitle('Edit Profil', 'Lengkapi data diri kamu.'),
         for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),

@@ -1,6 +1,6 @@
 import 'package:bakara_mobile/main.dart';
 import 'package:bakara_mobile/models/profile.dart';
-import 'package:bakara_mobile/screens/profile_page.dart';
+import 'package:bakara_mobile/profile/screens/profile_page.dart';
 import 'package:bakara_mobile/services/api_errors.dart';
 import 'package:bakara_mobile/services/bakara_request.dart';
 import 'package:bakara_mobile/widgets/bakara_widgets.dart';
@@ -10,13 +10,14 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Layar seukuran HP (360 x 800) dan gulir ke widget sebelum diketuk.
+/// Layar seukuran HP (360 x 800).
 void _phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 }
 
+/// Gulir ke widget lalu ketuk.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -31,10 +32,22 @@ Future<BakaraRequest> _request() async {
   return request;
 }
 
+/// Buka aplikasi lalu pindah ke tab Profile di bottom nav.
+Future<void> _openProfileTab(WidgetTester tester) async {
+  _phone(tester);
+  await tester.pumpWidget(BakaraApp(request: await _request()));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Profile').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('Belum login: halaman Masuk sama dengan web', (tester) async {
-    _phone(tester);
-    await tester.pumpWidget(BakaraApp(request: await _request()));
+  testWidgets('Bakara Mobile smoke test', (WidgetTester tester) async {
+    expect(true, isTrue);
+  });
+
+  testWidgets('Belum login: tab Profile menampilkan halaman Masuk seperti web', (tester) async {
+    await _openProfileTab(tester);
 
     expect(find.text('Selamat datang kembali di Bakara!'), findsOneWidget);
     expect(find.text('Username atau Email'), findsOneWidget);
@@ -48,8 +61,7 @@ void main() {
   });
 
   testWidgets('Daftar: field & teks bantuan sama dengan RegisterForm', (tester) async {
-    _phone(tester);
-    await tester.pumpWidget(BakaraApp(request: await _request()));
+    await _openProfileTab(tester);
     await _tap(tester, find.text('Daftar sekarang'));
 
     expect(find.text('Buat akun Bakara dengan email UI kamu.'), findsOneWidget);
@@ -58,6 +70,20 @@ void main() {
     }
     expect(find.text('Gunakan email @ui.ac.id kamu.'), findsOneWidget);
     expect(find.text('Sudah punya akun?'), findsOneWidget);
+    // Bottom nav tetap terlihat (halaman berjalan di dalam tab Profile).
+    expect(find.text('Katalog'), findsWidgets);
+  });
+
+  testWidgets('Drawer: tombol Masuk membuka halaman Masuk di tab Profile', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(BakaraApp(request: await _request()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Masuk (Login)'));
+
+    expect(find.text('Selamat datang kembali di Bakara!'), findsOneWidget);
   });
 
   testWidgets('Profil: data, pesan belum lengkap, dan tombol Lengkapi Profil', (tester) async {

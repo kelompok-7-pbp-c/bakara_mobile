@@ -1,20 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import 'screens/login_page.dart';
-import 'screens/profile_page.dart';
+import 'auth/auth_navigation.dart';
+import 'auth/screens/login_page.dart';
+import 'core/theme/app_colors.dart';
 import 'services/bakara_request.dart';
-import 'theme/bakara_theme.dart';
+import 'widgets/bakara_app_bar.dart';
+import 'widgets/bakara_bottom_nav.dart';
+import 'widgets/bakara_drawer.dart';
+
+import 'main_page/screens/home_page.dart';
+import 'katalog/screens/katalog_page.dart';
+import 'transaksi/screens/transaksi_page.dart';
+import 'profile/screens/profile_page.dart';
+import 'minat_kontak/screens/minat_kontak_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+    ),
+  );
   final request = BakaraRequest();
   // Cek sesi tersimpan ke server, supaya tetap login setelah app/browser dibuka ulang.
   await request.restoreSession();
   runApp(BakaraApp(request: request));
 }
 
+/// Root widget aplikasi Bakara Mobile.
 class BakaraApp extends StatelessWidget {
   const BakaraApp({super.key, required this.request});
 
@@ -25,15 +42,140 @@ class BakaraApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         // Satu instance yang sama, bisa diambil sebagai CookieRequest (gaya
-        // tutorial) maupun BakaraRequest (untuk patchJson/sendMultipart/SSO).
+        // tutorial) maupun BakaraRequest (patchJson/sendMultipart/SSO/session).
         Provider<BakaraRequest>.value(value: request),
         Provider<CookieRequest>.value(value: request),
       ],
       child: MaterialApp(
-        title: 'Bakara',
+        title: 'Bakara Mobile',
         debugShowCheckedModeBanner: false,
-        theme: buildBakaraTheme(),
-        home: request.loggedIn ? const ProfilePage() : const LoginPage(),
+        theme: _buildTheme(),
+        routes: {
+          '/': (context) => const BakaraShell(),
+          '/minat-kontak': (context) => const MinatKontakPage(),
+        },
+        initialRoute: '/',
+      ),
+    );
+  }
+
+  ThemeData _buildTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primaryNavy,
+        brightness: Brightness.light,
+        primary: AppColors.primaryNavy,
+        secondary: AppColors.accentYellow,
+        surface: AppColors.backgroundWhite,
+      ),
+      scaffoldBackgroundColor: AppColors.backgroundWhite,
+      fontFamily: 'Roboto',
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.backgroundWhite,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: AppColors.primaryNavy,
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.accentYellow,
+          foregroundColor: AppColors.primaryNavy,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shell utama aplikasi — mengelola bottom navigation & drawer state.
+class BakaraShell extends StatefulWidget {
+  const BakaraShell({super.key});
+
+  @override
+  State<BakaraShell> createState() => _BakaraShellState();
+}
+
+class _BakaraShellState extends State<BakaraShell> {
+  static const _profileTab = 4;
+
+  int _currentIndex = 0;
+
+  /// Navigator di dalam tab Profile: halaman Masuk, Daftar, Profil, dan Edit
+  /// Profil berpindah di sini tanpa menutup bottom nav & drawer.
+  final _profileNavigator = GlobalKey<NavigatorState>();
+
+  void _onTabTapped(int index) {
+    setState(() => _currentIndex = index);
+  }
+
+  /// Tombol Masuk/Keluar di drawer. Belum login → buka tab Profile (halaman
+  /// Masuk). Sudah login → logout sungguhan ke server lalu tampilkan Masuk.
+  Future<void> _onAuthChanged() async {
+    final request = context.read<BakaraRequest>();
+    final navContext = _profileNavigator.currentContext;
+    if (request.session.value && navContext != null) {
+      await logoutAndGoToLogin(navContext);
+    }
+    if (mounted) setState(() => _currentIndex = _profileTab);
+  }
+
+  /// Daftar halaman utama yang dikelola bottom nav
+  /// Urutan harus sesuai dengan indeks tab di BakaraBottomNav:
+  /// 0=Home, 1=Katalog, 2=Transaksi, 3=Minat & Kontak, 4=Profile
+  List<Widget> get _pages => [
+        HomePage(onNavigateTo: _onTabTapped),
+        const KatalogPage(),
+        const TransaksiPage(),
+        const MinatKontakPage(),
+        Navigator(
+          key: _profileNavigator,
+          onGenerateRoute: (_) => MaterialPageRoute(
+            builder: (_) => context.read<BakaraRequest>().loggedIn
+                ? const ProfilePage()
+                : const LoginPage(),
+          ),
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final request = context.read<BakaraRequest>();
+    return Scaffold(
+      backgroundColor: AppColors.backgroundWhite,
+
+      // App Bar global
+      appBar: const BakaraAppBar(),
+
+      // Drawer navigasi global — ikut berubah saat login/logout
+      drawer: ValueListenableBuilder<bool>(
+        valueListenable: request.session,
+        builder: (context, loggedIn, _) => BakaraDrawer(
+          onNavigateTo: _onTabTapped,
+          isLoggedIn: loggedIn,
+          onAuthChanged: _onAuthChanged,
+        ),
+      ),
+
+      // Konten halaman aktif — IndexedStack mempertahankan state antar tab
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _pages,
+      ),
+
+      // Floating bottom nav — ditempatkan sebagai bottomNavigationBar
+      // agar tidak overlap konten; padding diatur di dalam widget
+      bottomNavigationBar: BakaraBottomNav(
+        currentIndex: _currentIndex,
+        onTap: _onTabTapped,
       ),
     );
   }

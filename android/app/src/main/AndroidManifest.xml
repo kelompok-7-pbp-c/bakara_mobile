@@ -2,7 +2,7 @@
     <!-- Dibutuhkan untuk memanggil API Django Bakara. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="bakara_mobile"
+        android:label="Bakara"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">

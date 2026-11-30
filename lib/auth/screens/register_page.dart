@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../config/api_config.dart';
-import '../services/api_errors.dart';
-import '../services/bakara_request.dart';
-import '../widgets/bakara_widgets.dart';
+import '../../config/api_config.dart';
+import '../../services/api_errors.dart';
+import '../../services/bakara_request.dart';
+import '../../widgets/bakara_widgets.dart';
 import 'login_page.dart';
-import 'navigation.dart';
+import '../auth_navigation.dart';
 
 /// Sama dengan templates/register.html (RegisterForm) di web.
 class RegisterPage extends StatefulWidget {
@@ -73,7 +73,6 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return AuthPage(
-      header: BakaraHeader(onLogin: () => goTo(context, const LoginPage())),
       children: [
         const AuthTitle('Daftar', 'Buat akun Bakara dengan email UI kamu.'),
         for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),

@@ -28,6 +28,17 @@ class BakaraRequest extends CookieRequest {
   final String baseUrl;
   final http.Client _client = http.Client();
 
+  /// Status login yang bisa didengarkan widget (drawer, shell, dsb.).
+  /// Contoh: `ValueListenableBuilder(valueListenable: request.session, ...)`.
+  final ValueNotifier<bool> session = ValueNotifier(false);
+
+  /// Tandai sesi berakhir (mis. server membalas 403 karena sesi habis).
+  void markLoggedOut() {
+    loggedIn = false;
+    jsonData = {};
+    session.value = false;
+  }
+
   /// Skema deep link aplikasi (sama dengan MOBILE_SSO_APP_SCHEME di Django
   /// dan intent-filter CallbackActivity di AndroidManifest.xml).
   static const String ssoCallbackScheme = 'bakara';
@@ -44,6 +55,7 @@ class BakaraRequest extends CookieRequest {
     } catch (_) {
       // Server tidak bisa dihubungi: pakai status dari cookie tersimpan.
     }
+    session.value = loggedIn;
     return loggedIn;
   }
 
@@ -141,8 +153,11 @@ class BakaraRequest extends CookieRequest {
   }
 
   @override
-  Future<dynamic> login(String url, dynamic data) =>
-      _withCsrf(() => super.login(_url(url), data));
+  Future<dynamic> login(String url, dynamic data) async {
+    final result = await _withCsrf(() => super.login(_url(url), data));
+    session.value = loggedIn;
+    return result;
+  }
 
   @override
   Future<dynamic> post(String url, dynamic data) =>
@@ -161,6 +176,7 @@ class BakaraRequest extends CookieRequest {
     headers.remove('cookie');
     headers.remove('X-CSRFToken');
     await persist('{}');
+    markLoggedOut();
     return result;
   }
 

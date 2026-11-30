@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/bakara_theme.dart';
+import '../core/theme/bakara_theme.dart';
 
 /// Pesan seperti Django messages di web (`.alert-success`, `.alert-error`, ...).
 class FlashMessage {
@@ -88,139 +88,56 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
-/// Header seperti `.site-header` di web: logo, lalu tombol Keluar + avatar
-/// (sudah login) atau tombol Masuk (belum login).
-class BakaraHeader extends StatelessWidget implements PreferredSizeWidget {
-  const BakaraHeader({
-    super.key,
-    this.username,
-    this.photoUrl,
-    this.onLogin,
-    this.onLogout,
-    this.onAvatar,
-  });
-
-  /// `null` berarti belum login.
-  final String? username;
-  final String? photoUrl;
-  final VoidCallback? onLogin;
-  final VoidCallback? onLogout;
-  final VoidCallback? onAvatar;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(64);
-
-  @override
-  Widget build(BuildContext context) {
-    final loggedIn = username != null;
-    return AppBar(
-      toolbarHeight: 64,
-      automaticallyImplyLeading: false,
-      titleSpacing: 16,
-      title: Image.asset('assets/images/logo-bakara.png',
-          height: 26, semanticLabel: 'Bakara'),
-      actions: [
-        _NavButton(
-          label: loggedIn ? 'Keluar' : 'Masuk',
-          onPressed: loggedIn ? onLogout : onLogin,
-        ),
-        const SizedBox(width: 8),
-        Semantics(
-          button: true,
-          label: loggedIn ? 'Profil saya' : 'Masuk atau Daftar',
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: loggedIn ? onAvatar : onLogin,
-            child: loggedIn
-                ? ProfileAvatar(
-                    username: username!, photoUrl: photoUrl, size: 36, goldBorder: false)
-                : Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                        color: BakaraColors.primary, shape: BoxShape.circle),
-                    child: const Icon(Icons.person_outline,
-                        size: 18, color: BakaraColors.surface),
-                  ),
-          ),
-        ),
-        const SizedBox(width: 16),
-      ],
-    );
-  }
-}
-
-class _NavButton extends StatelessWidget {
-  const _NavButton({required this.label, this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: BakaraColors.accentGold,
-        foregroundColor: BakaraColors.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        minimumSize: const Size(0, 40),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(
-            fontFamily: BakaraFonts.body, fontWeight: FontWeight.w600, fontSize: 14),
-      ),
-      child: Text(label),
-    );
-  }
-}
-
 /// `.auth-page` + `.auth-card`, dengan pesan (messages) di atas kartu.
+/// Dipakai di dalam shell aplikasi (app bar, drawer, bottom nav milik shell).
 class AuthPage extends StatelessWidget {
   const AuthPage({
     super.key,
-    required this.header,
     required this.children,
     this.messages = const [],
   });
 
-  final PreferredSizeWidget header;
   final List<Widget> children;
   final List<FlashMessage> messages;
 
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 480;
-    return Scaffold(
-      appBar: header,
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: narrow ? 24 : 64),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final m in messages) BakaraAlert(m),
-                  if (messages.isNotEmpty) const SizedBox(height: 8),
-                  Container(
-                    padding: EdgeInsets.all(narrow ? 24 : 40),
-                    decoration: BoxDecoration(
-                      color: BakaraColors.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: BakaraColors.border),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: Color(0x1F1E3A5F), blurRadius: 16, offset: Offset(0, 4)),
-                      ],
+    // Tema web Bakara (font Inter, input .form-group) hanya untuk halaman ini,
+    // jadi tema global aplikasi milik modul lain tidak berubah.
+    return Theme(
+      data: buildBakaraTheme(),
+      child: Scaffold(
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: narrow ? 24 : 64),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final m in messages) BakaraAlert(m),
+                    if (messages.isNotEmpty) const SizedBox(height: 8),
+                    Container(
+                      padding: EdgeInsets.all(narrow ? 24 : 40),
+                      decoration: BoxDecoration(
+                        color: BakaraColors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: BakaraColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0x1F1E3A5F), blurRadius: 16, offset: Offset(0, 4)),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

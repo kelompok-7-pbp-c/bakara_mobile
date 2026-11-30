@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config/api_config.dart';
-import '../models/profile.dart';
-import '../services/bakara_request.dart';
-import '../theme/bakara_theme.dart';
-import '../widgets/bakara_widgets.dart';
+import '../../config/api_config.dart';
+import '../../models/profile.dart';
+import '../../services/bakara_request.dart';
+import '../../core/theme/bakara_theme.dart';
+import '../../widgets/bakara_widgets.dart';
 import 'edit_profile_page.dart';
-import 'login_page.dart';
-import 'navigation.dart';
+import '../../auth/screens/login_page.dart';
+import '../../auth/auth_navigation.dart';
 
 /// Sama dengan templates/profil.html di web.
 class ProfilePage extends StatefulWidget {
@@ -46,7 +46,7 @@ class _ProfilePageState extends State<ProfilePage> {
         });
       } else {
         // Sesi habis: sama seperti @login_required di web.
-        request.loggedIn = false;
+        request.markLoggedOut();
         goTo(context, const LoginPage());
       }
     } catch (_) {
@@ -69,15 +69,8 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final p = _profile;
-    final header = BakaraHeader(
-      username: p?.username ?? '',
-      photoUrl: p?.photo,
-      onLogout: () => logoutAndGoToLogin(context),
-      onAvatar: _load,
-    );
-
     if (p == null) {
-      return AuthPage(header: header, messages: widget.messages, children: [
+      return AuthPage(messages: widget.messages, children: [
         if (_error == null)
           const Center(child: CircularProgressIndicator())
         else ...[
@@ -88,7 +81,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     return AuthPage(
-      header: header,
       messages: [...widget.messages, if (_error != null) FlashMessage.error(_error!)],
       children: [
         Center(
