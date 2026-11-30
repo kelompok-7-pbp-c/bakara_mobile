@@ -1,240 +1,145 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
+import 'package:provider/provider.dart';
 
-/// Halaman Login — placeholder dengan simulasi login sementara.
-///
-/// Menampilkan pesan bahwa fitur sedang dikembangkan beserta
-/// tombol simulasi login untuk mengetes tampilan status Logout.
-class LoginPage extends StatelessWidget {
-  /// Callback dipanggil ketika simulasi login berhasil
-  final VoidCallback onLoginSuccess;
+import '../../config/api_config.dart';
+import '../../services/api_errors.dart';
+import '../../services/bakara_request.dart';
+import '../../widgets/bakara_widgets.dart';
+import '../auth_navigation.dart';
+import '../../profile/screens/profile_page.dart';
+import 'register_page.dart';
 
-  const LoginPage({super.key, required this.onLoginSuccess});
+/// Sama dengan templates/login.html di web.
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key, this.messages = const []});
+
+  final List<FlashMessage> messages;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundWhite,
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundWhite,
-        elevation: 0,
-        title: const Text(
-          'Masuk',
-          style: TextStyle(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.w800,
-            fontSize: 20,
-          ),
-        ),
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: AppColors.primaryNavy),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-
-              // Logo & judul
-              Center(
-                child: Column(
-                  children: [
-                    Image.asset(
-                      'assets/images/logo-bakara.webp',
-                      height: 70,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Text(
-                        'Bakara',
-                        style: TextStyle(
-                          color: AppColors.primaryNavy,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 28,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Berbagi Barang, Menguatkan Sesama\nuntuk Mahasiswa UI',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textSecondarySlate,
-                        fontSize: 13,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 40),
-
-              // Banner info fitur sedang dikembangkan
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.softCreamBadge,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.accentYellow.withAlpha(120),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      color: AppColors.primaryNavy,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Fitur ini sedang dikembangkan.',
-                        style: TextStyle(
-                          color: AppColors.primaryNavy,
-                          fontSize: 13,
-                          height: 1.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Field email (non-functional, hanya tampilan)
-              _InputField(
-                label: 'Email UI (SSO)',
-                hint: 'nama@ui.ac.id',
-                icon: Icons.email_outlined,
-              ),
-              const SizedBox(height: 14),
-              _InputField(
-                label: 'Password',
-                hint: '••••••••',
-                icon: Icons.lock_outline_rounded,
-                obscureText: true,
-              ),
-
-              const SizedBox(height: 28),
-
-              // Tombol simulasi masuk
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    onLoginSuccess();
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text(
-                          'Login simulasi berhasil! (Fitur autentikasi sedang dikembangkan)',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        backgroundColor: AppColors.primaryNavy,
-                        duration: const Duration(seconds: 3),
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.primaryNavy,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                  child: const Text('Masuk (Simulasi)'),
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Tombol kembali
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryNavy,
-                    side: const BorderSide(color: AppColors.borderLight, width: 1.5),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                  child: const Text('Kembali'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  State<LoginPage> createState() => _LoginPageState();
 }
 
-class _InputField extends StatelessWidget {
-  final String label;
-  final String hint;
-  final IconData icon;
-  final bool obscureText;
+class _LoginPageState extends State<LoginPage> {
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  late List<FlashMessage> _messages = widget.messages;
+  ApiErrors _errors = ApiErrors.empty;
+  bool _loading = false;
 
-  const _InputField({
-    required this.label,
-    required this.hint,
-    required this.icon,
-    this.obscureText = false,
-  });
+  // SSO: di web tab SSO bisa ditutup tanpa kabar, jadi percobaan lama
+  // diabaikan bila pengguna menekan tombol lagi.
+  int _ssoAttempt = 0;
+  bool _ssoWaiting = false;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final username = _username.text.trim();
+    final password = _password.text;
+    if (username.isEmpty || password.isEmpty) {
+      setState(() => _errors = ApiErrors({
+            if (username.isEmpty) 'username': [requiredFieldMessage],
+            if (password.isEmpty) 'password': [requiredFieldMessage],
+          }, const []));
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _errors = ApiErrors.empty;
+    });
+    final request = context.read<BakaraRequest>();
+    try {
+      // Server menerima username atau email pada field `username`.
+      final response = await request.login(ApiConfig.login, {
+        'username': username,
+        'password': password,
+      });
+      if (!mounted) return;
+      if (request.loggedIn) {
+        goTo(context, ProfilePage(messages: [FlashMessage.success(response['message'])]));
+        return;
+      }
+      setState(() => _errors = ApiErrors.fromResponse(response));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errors = ApiErrors(const {}, ['Tidak dapat terhubung ke server Bakara.']));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loginSso() async {
+    final attempt = ++_ssoAttempt;
+    setState(() {
+      _ssoWaiting = true;
+      _messages = const [];
+    });
+    final request = context.read<BakaraRequest>();
+    try {
+      final response = await request.loginWithSso();
+      if (!mounted || attempt != _ssoAttempt) return;
+      if (response == null) return; // dibatalkan
+      if (request.loggedIn && response['status'] == true) {
+        goTo(context, ProfilePage(messages: [
+          FlashMessage(response['level'] ?? 'success', response['message']),
+        ]));
+        return;
+      }
+      setState(() => _messages = const [FlashMessage.error(BakaraRequest.ssoFailedMessage)]);
+    } catch (_) {
+      if (mounted && attempt == _ssoAttempt) {
+        setState(() => _messages = const [FlashMessage.error(BakaraRequest.ssoFailedMessage)]);
+      }
+    } finally {
+      if (mounted && attempt == _ssoAttempt) setState(() => _ssoWaiting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AuthPage(
+      messages: _messages,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
+        const AuthTitle('Masuk', 'Selamat datang kembali di Bakara!'),
+        for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
+        FormGroup(
+          label: 'Username atau Email',
+          errors: _errors.of('username') + _errors.of('email'),
+          child: TextField(
+            controller: _username,
+            autocorrect: false,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.username],
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.backgroundLight,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderLight),
-          ),
+        FormGroup(
+          label: 'Password',
+          errors: _errors.of('password'),
           child: TextField(
-            obscureText: obscureText,
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(color: AppColors.textSecondarySlate),
-              prefixIcon: Icon(icon, color: AppColors.textSecondarySlate, size: 20),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 14,
-              ),
-            ),
+            controller: _password,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => _submit(),
           ),
+        ),
+        BakaraButton(label: 'Masuk', loading: _loading, onPressed: _submit),
+        const AuthDivider(),
+        BakaraButton(
+          label: _ssoWaiting ? 'Menunggu login SSO UI…' : 'Masuk dengan SSO UI',
+          ghost: true,
+          onPressed: _loading ? null : _loginSso,
+        ),
+        AuthSwitch(
+          text: 'Belum punya akun?',
+          link: 'Daftar sekarang',
+          onTap: () => goTo(context, const RegisterPage()),
         ),
       ],
     );
