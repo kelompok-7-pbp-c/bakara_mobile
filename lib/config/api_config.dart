@@ -1,0 +1,38 @@
+import 'package:flutter/foundation.dart';
+
+/// Alamat server Django Bakara dan daftar endpoint DRF (`/api/v1/...`).
+///
+/// Base URL bisa diganti tanpa ubah kode:
+///   flutter run --dart-define=BAKARA_BASE_URL=https://darrel-rifathir-bakara.pws.cs.ui.ac.id
+class ApiConfig {
+  ApiConfig._();
+
+  static const String _override = String.fromEnvironment('BAKARA_BASE_URL');
+
+  static String get baseUrl {
+    if (_override.isNotEmpty) return _override;
+    if (kIsWeb) return 'http://localhost:8000';
+    // Emulator Android mengakses komputer host lewat 10.0.2.2.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
+    return 'http://127.0.0.1:8000';
+  }
+
+  static String url(String path) => '$baseUrl$path';
+
+  // Autentikasi & profil
+  static const String csrf = '/api/v1/auth/csrf/';
+  static const String login = '/api/v1/auth/login/';
+  static const String register = '/api/v1/auth/register/';
+  static const String logout = '/api/v1/auth/logout/';
+  static const String profile = '/api/v1/auth/profile/';
+  static const String ssoLogin = '/api/v1/auth/sso/login/';
+  static const String ssoExchange = '/api/v1/auth/sso/exchange/';
+
+  // Modul lain (sudah ada di web)
+  static const String barang = '/api/v1/barang/';
+  static const String transaksi = '/api/v1/transaksi/';
+  static const String reviews = '/api/v1/reviews/';
+  static const String minat = '/api/v1/minat/';
+}

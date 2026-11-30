@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
-import '../auth/screens/login_page.dart';
 
 /// Drawer navigasi utama Bakara Mobile.
 ///
@@ -10,10 +9,11 @@ class BakaraDrawer extends StatelessWidget {
   /// Callback untuk navigasi tab (index sesuai BakaraBottomNav)
   final ValueChanged<int> onNavigateTo;
 
-  /// Status login simulasi
+  /// Status login (dari BakaraRequest.session)
   final bool isLoggedIn;
 
-  /// Callback saat login/logout berhasil (simulasi)
+  /// Dipanggil saat tombol Masuk/Keluar ditekan. Shell membuka halaman Masuk
+  /// di tab Profile, atau logout ke server jika sedang login.
   final VoidCallback onAuthChanged;
 
   const BakaraDrawer({
@@ -84,12 +84,7 @@ class BakaraDrawer extends StatelessWidget {
                 textColor: AppColors.primaryNavy,
                 onTap: () {
                   Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => LoginPage(onLoginSuccess: onAuthChanged),
-                    ),
-                  );
+                  onAuthChanged();
                 },
               )
             else
@@ -101,19 +96,6 @@ class BakaraDrawer extends StatelessWidget {
                 onTap: () {
                   Navigator.pop(context);
                   onAuthChanged();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text(
-                        'Berhasil logout (Fitur autentikasi sedang dikembangkan)',
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      backgroundColor: AppColors.primaryNavy,
-                      duration: const Duration(seconds: 3),
-                    ),
-                  );
                 },
               ),
             const SizedBox(height: 16),
