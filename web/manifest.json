@@ -1,11 +1,11 @@
 {
-    "name": "bakara_mobile",
-    "short_name": "bakara_mobile",
+    "name": "Bakara",
+    "short_name": "Bakara",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#1B2D45",
+    "description": "Platform berbagi barang khusus mahasiswa Universitas Indonesia.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
