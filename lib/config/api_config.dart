@@ -21,14 +21,14 @@ class ApiConfig {
 
   static String url(String path) => '$baseUrl$path';
 
-  // Autentikasi & profil
-  static const String csrf = '/api/v1/auth/csrf/';
-  static const String login = '/api/v1/auth/login/';
-  static const String register = '/api/v1/auth/register/';
+  // Autentikasi token (Tutorial 10): login menghasilkan token, request
+  // berikutnya membawa header `Authorization: Token <token>`.
+  static const String login = '/api/v1/auth/token/';
+  static const String register = '/api/v1/auth/token/register/';
   static const String logout = '/api/v1/auth/logout/';
   static const String profile = '/api/v1/auth/profile/';
   static const String ssoLogin = '/api/v1/auth/sso/login/';
-  static const String ssoExchange = '/api/v1/auth/sso/exchange/';
+  static const String ssoToken = '/api/v1/auth/sso/token/';
 
   // Modul lain (sudah ada di web)
   static const String barang = '/api/v1/barang/';
