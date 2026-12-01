@@ -62,18 +62,23 @@ class TransaksiCard extends StatelessWidget {
                       color: AppColors.textSecondarySlate,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusBgColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      transaksi.statusDisplay,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusBgColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        transaksi.statusDisplay,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor,
+                        ),
                       ),
                     ),
                   ),
@@ -175,56 +180,59 @@ class TransaksiCard extends StatelessWidget {
                   transaksi.bisaDiselesaikan ||
                   transaksi.bisaDibatalkan) ...[
                 const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (transaksi.bisaDitolak) ...[
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          side: const BorderSide(color: Color(0xFFDC2626)),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          visualDensity: VisualDensity.compact,
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (transaksi.bisaDitolak)
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFDC2626)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => onAksi('tolak'),
+                          child: const Text('Tolak', style: TextStyle(fontSize: 12)),
                         ),
-                        onPressed: () => onAksi('tolak'),
-                        child: const Text('Tolak', style: TextStyle(fontSize: 12)),
-                      ),
-                      const SizedBox(width: 8),
+                      if (transaksi.bisaDisetujui)
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => onAksi('setujui'),
+                          child: const Text('Setujui', style: TextStyle(fontSize: 12)),
+                        ),
+                      if (transaksi.bisaDiselesaikan)
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryNavy,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => onAksi('selesai'),
+                          child: const Text('Selesaikan', style: TextStyle(fontSize: 12)),
+                        ),
+                      if (transaksi.bisaDibatalkan)
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFDC2626)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => onAksi('batalkan'),
+                          child: const Text('Batalkan', style: TextStyle(fontSize: 12)),
+                        ),
                     ],
-                    if (transaksi.bisaDisetujui)
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => onAksi('setujui'),
-                        child: const Text('Setujui', style: TextStyle(fontSize: 12)),
-                      ),
-                    if (transaksi.bisaDiselesaikan)
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryNavy,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => onAksi('selesai'),
-                        child: const Text('Selesaikan', style: TextStyle(fontSize: 12)),
-                      ),
-                    if (transaksi.bisaDibatalkan)
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          side: const BorderSide(color: Color(0xFFDC2626)),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => onAksi('batalkan'),
-                        child: const Text('Batalkan', style: TextStyle(fontSize: 12)),
-                      ),
-                  ],
+                  ),
                 ),
               ],
             ],
