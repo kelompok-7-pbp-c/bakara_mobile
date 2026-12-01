@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../models/transaksi.dart';
 
@@ -45,6 +46,21 @@ class TransaksiDetailModal extends StatelessWidget {
     }
   }
 
+  Future<void> _openWhatsapp(BuildContext context, String link) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(link),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak bisa membuka WhatsApp.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(transaksi.status);
@@ -85,7 +101,10 @@ class TransaksiDetailModal extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: statusColor.withAlpha(25),
                         borderRadius: BorderRadius.circular(12),
@@ -124,8 +143,9 @@ class TransaksiDetailModal extends StatelessWidget {
                             ? Image.network(
                                 transaksi.barangFotoUrl,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.inventory_2_outlined),
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.inventory_2_outlined,
+                                ),
                               )
                             : const Icon(Icons.inventory_2_outlined),
                       ),
@@ -178,11 +198,30 @@ class TransaksiDetailModal extends StatelessWidget {
               const SizedBox(height: 8),
               _buildInfoRow('Peran:', transaksi.partnerRole),
               _buildInfoRow('Nama:', transaksi.partnerName),
-              if (transaksi.partnerWa.isNotEmpty)
-                _buildInfoRow('WhatsApp:', transaksi.partnerWa),
               if (transaksi.partnerLine.isNotEmpty)
                 _buildInfoRow('LINE ID:', transaksi.partnerLine),
               _buildInfoRow('Waktu Pengajuan:', transaksi.dibuatPadaDisplay),
+              if (transaksi.partnerWa.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF15803D),
+                      side: const BorderSide(color: Color(0xFF15803D)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => _openWhatsapp(context, transaksi.partnerWa),
+                    icon: const Icon(Icons.chat_outlined, size: 16),
+                    label: const Text(
+                      'Hubungi via WhatsApp',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               const Text(
                 'Catatan Pembeli',
@@ -199,7 +238,9 @@ class TransaksiDetailModal extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.softCreamBadge.withAlpha(80),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.accentYellow.withAlpha(80)),
+                  border: Border.all(
+                    color: AppColors.accentYellow.withAlpha(80),
+                  ),
                 ),
                 child: Text(
                   transaksi.catatanPembeli.isNotEmpty
@@ -289,6 +330,73 @@ class TransaksiDetailModal extends StatelessWidget {
                       ),
                   ],
                 ),
+              ],
+              if (transaksi.status == 'selesai') ...[
+                const SizedBox(height: 16),
+                if (transaksi.sudahDiulas)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primaryNavy,
+                        side: const BorderSide(color: AppColors.primaryNavy),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Lihat Ulasan akan terhubung dengan modul Review.',
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('Lihat Ulasan'),
+                    ),
+                  )
+                else if (!transaksi.isPenjual)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accentYellow,
+                        foregroundColor: AppColors.primaryNavy,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Beri Ulasan akan terhubung dengan modul Review.',
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Beri Ulasan',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.backgroundLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: const Text(
+                      'Menunggu Ulasan Pembeli',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondarySlate,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ],
           ),

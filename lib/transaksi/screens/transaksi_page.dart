@@ -19,6 +19,7 @@ class TransaksiPage extends StatefulWidget {
 }
 
 class _TransaksiPageState extends State<TransaksiPage> {
+  late final BakaraRequest _request;
   String _selectedPeran = 'semua';
   String _selectedStatus = 'semua';
   Future<List<Transaksi>>? _futureTransaksi;
@@ -41,17 +42,17 @@ class _TransaksiPageState extends State<TransaksiPage> {
   @override
   void initState() {
     super.initState();
-    final request = context.read<BakaraRequest>();
-    _lastLoggedIn = request.loggedIn;
+    _request = context.read<BakaraRequest>();
+    _lastLoggedIn = _request.loggedIn;
     if (_lastLoggedIn) {
       _futureTransaksi = _loadData();
     }
-    request.session.addListener(_onSessionChanged);
+    _request.session.addListener(_onSessionChanged);
   }
 
   @override
   void dispose() {
-    context.read<BakaraRequest>().session.removeListener(_onSessionChanged);
+    _request.session.removeListener(_onSessionChanged);
     super.dispose();
   }
 
@@ -279,6 +280,8 @@ class _TransaksiPageState extends State<TransaksiPage> {
                         child: Text(
                           tab['label']!,
                           textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
@@ -341,7 +344,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
 
   Widget _buildUnauthenticatedState() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
