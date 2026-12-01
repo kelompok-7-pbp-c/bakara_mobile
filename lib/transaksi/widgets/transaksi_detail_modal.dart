@@ -82,18 +82,23 @@ class TransaksiDetailModal extends StatelessWidget {
                       color: AppColors.primaryNavy,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withAlpha(25),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      transaksi.statusDisplay,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: statusColor,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor.withAlpha(25),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        transaksi.statusDisplay,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: statusColor,
+                        ),
                       ),
                     ),
                   ),
@@ -255,9 +260,15 @@ class TransaksiDetailModal extends StatelessWidget {
                             Navigator.pop(context);
                             onAksi('selesai');
                           },
-                          child: const Text('Selesaikan Transaksi'),
+                          child: const Text(
+                            'Selesaikan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
+                    if (transaksi.bisaDiselesaikan && transaksi.bisaDibatalkan)
+                      const SizedBox(width: 8),
                     if (transaksi.bisaDibatalkan)
                       Expanded(
                         child: OutlinedButton(
@@ -269,7 +280,11 @@ class TransaksiDetailModal extends StatelessWidget {
                             Navigator.pop(context);
                             onAksi('batalkan');
                           },
-                          child: const Text('Batalkan Transaksi'),
+                          child: const Text(
+                            'Batalkan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                   ],

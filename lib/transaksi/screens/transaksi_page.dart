@@ -35,7 +35,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
     {'label': 'Menunggu', 'value': 'menunggu'},
     {'label': 'Dalam Proses', 'value': 'disetujui'},
     {'label': 'Selesai', 'value': 'selesai'},
-    {'label': 'Dibatalkan', 'value': 'dibatalkan'},
+    {'label': 'Batal / Ditolak', 'value': 'dibatalkan,ditolak'},
   ];
 
   @override
