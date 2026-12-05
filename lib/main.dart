@@ -106,19 +106,30 @@ class BakaraShell extends StatefulWidget {
 
 class _BakaraShellState extends State<BakaraShell> {
   static const _profileTab = 4;
+  static const _transaksiTab = 2;
 
   int _currentIndex = 0;
 
-  /// Navigator di dalam tab Profile: halaman Masuk, Daftar, Profil, dan Edit
-  /// Profil berpindah di sini tanpa menutup bottom nav & drawer.
+  // Navigator di dalam tab Profile: halaman Masuk, Daftar, Profil, dan Edit
+  // Profil berpindah di sini tanpa menutup bottom nav & drawer.
   final _profileNavigator = GlobalKey<NavigatorState>();
+  final ValueNotifier<int> _transaksiRefresh = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _transaksiRefresh.dispose();
+    super.dispose();
+  }
 
   void _onTabTapped(int index) {
+    if (index == _transaksiTab && _currentIndex != _transaksiTab) {
+      _transaksiRefresh.value++;
+    }
     setState(() => _currentIndex = index);
   }
 
-  /// Tombol Masuk/Keluar di drawer. Belum login → buka tab Profile (halaman
-  /// Masuk). Sudah login → logout sungguhan ke server lalu tampilkan Masuk.
+  // Tombol Masuk/Keluar di drawer. Belum login → buka tab Profile (halama Masuk). 
+  // Sudah login → logout sungguhan ke server lalu tampilkan Masuk.
   Future<void> _onAuthChanged() async {
     final request = context.read<BakaraRequest>();
     final navContext = _profileNavigator.currentContext;
@@ -128,13 +139,16 @@ class _BakaraShellState extends State<BakaraShell> {
     if (mounted) setState(() => _currentIndex = _profileTab);
   }
 
-  /// Daftar halaman utama yang dikelola bottom nav
-  /// Urutan harus sesuai dengan indeks tab di BakaraBottomNav:
-  /// 0=Home, 1=Katalog, 2=Transaksi, 3=Minat & Kontak, 4=Profile
+  // Daftar halaman utama yang dikelola bottom nav
+  // Urutan harus sesuai dengan indeks tab di BakaraBottomNav:
+  // 0=Home, 1=Katalog, 2=Transaksi, 3=Minat & Kontak, 4=Profile
   List<Widget> get _pages => [
         HomePage(onNavigateTo: _onTabTapped),
         const KatalogPage(),
-        TransaksiPage(onGoToLogin: () => _onTabTapped(_profileTab)),
+        TransaksiPage(
+          onGoToLogin: () => _onTabTapped(_profileTab),
+          refreshListenable: _transaksiRefresh,
+        ),
         MinatKontakPage(onGoToLogin: () => _onTabTapped(_profileTab)),
         Navigator(
           key: _profileNavigator,

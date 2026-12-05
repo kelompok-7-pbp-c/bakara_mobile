@@ -10,9 +10,14 @@ import '../widgets/transaksi_detail_modal.dart';
 
 /// Halaman Utama Transaksi Bakara — terintegrasi dengan sesi global BakaraRequest.
 class TransaksiPage extends StatefulWidget {
-  const TransaksiPage({super.key, this.onGoToLogin});
+  const TransaksiPage({
+    super.key,
+    this.onGoToLogin,
+    this.refreshListenable,
+  });
 
   final VoidCallback? onGoToLogin;
+  final Listenable? refreshListenable;
 
   @override
   State<TransaksiPage> createState() => _TransaksiPageState();
@@ -48,10 +53,12 @@ class _TransaksiPageState extends State<TransaksiPage> {
       _futureTransaksi = _loadData();
     }
     _request.session.addListener(_onSessionChanged);
+    widget.refreshListenable?.addListener(_refreshData);
   }
 
   @override
   void dispose() {
+    widget.refreshListenable?.removeListener(_refreshData);
     _request.session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -197,7 +204,10 @@ class _TransaksiPageState extends State<TransaksiPage> {
               const Divider(height: 1, thickness: 1, color: AppColors.borderLight),
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: () async => _refreshData(),
+                  onRefresh: () async {
+                    _refreshData();
+                    await _futureTransaksi;
+                  },
                   color: AppColors.primaryNavy,
                   child: FutureBuilder<List<Transaksi>>(
                     future: _futureTransaksi,
