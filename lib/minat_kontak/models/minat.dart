@@ -17,6 +17,9 @@ class Minat {
     this.transaksiStatus = '',
     this.bisaDiproses = false,
     this.bisaDibatalkan = false,
+    this.barangFotoUrl = '',
+    this.barangJenisLabel = '',
+    this.barangHargaDisplay = '',
   });
 
   final String id;
@@ -44,6 +47,12 @@ class Minat {
 
   /// Server mengizinkan pembeli membatalkan minat ini.
   final bool bisaDibatalkan;
+
+  /// Info tampilan barang (sama dengan kartu Transaksi). Boleh kosong jika
+  /// backend belum mengirimnya; kartu akan memakai ikon pengganti.
+  final String barangFotoUrl;
+  final String barangJenisLabel;
+  final String barangHargaDisplay;
 
   bool get isPembeli => peran == 'pembeli';
 
@@ -85,6 +94,9 @@ class Minat {
         transaksiStatus: transaksiStatus,
         bisaDiproses: bisaDiproses,
         bisaDibatalkan: bisaDibatalkan,
+        barangFotoUrl: json['barang_foto_url']?.toString() ?? '',
+        barangJenisLabel: json['barang_jenis_label']?.toString() ?? '',
+        barangHargaDisplay: json['barang_harga_display']?.toString() ?? '',
       );
   }
 }
