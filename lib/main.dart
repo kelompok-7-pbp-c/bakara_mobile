@@ -134,8 +134,14 @@ class _BakaraShellState extends State<BakaraShell> {
   List<Widget> get _pages => [
         HomePage(onNavigateTo: _onTabTapped),
         const KatalogPage(),
-        TransaksiPage(onGoToLogin: () => _onTabTapped(_profileTab)),
-        MinatKontakPage(onGoToLogin: () => _onTabTapped(_profileTab)),
+        TransaksiPage(
+          onGoToLogin: () => _onTabTapped(_profileTab),
+          isActive: _currentIndex == 2,
+        ),
+        MinatKontakPage(
+          onGoToLogin: () => _onTabTapped(_profileTab),
+          isActive: _currentIndex == 3,
+        ),
         Navigator(
           key: _profileNavigator,
           onGenerateRoute: (_) => MaterialPageRoute(

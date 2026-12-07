@@ -10,9 +10,14 @@ import '../widgets/transaksi_detail_modal.dart';
 
 /// Halaman Utama Transaksi Bakara — terintegrasi dengan sesi global BakaraRequest.
 class TransaksiPage extends StatefulWidget {
-  const TransaksiPage({super.key, this.onGoToLogin});
+  const TransaksiPage({super.key, this.onGoToLogin, this.isActive = true});
 
   final VoidCallback? onGoToLogin;
+
+  /// True saat tab ini sedang ditampilkan di BakaraShell (IndexedStack).
+  /// Data dimuat ulang setiap kali tab kembali aktif agar transaksi yang baru
+  /// dibuat dari tab Minat & Kontak langsung muncul.
+  final bool isActive;
 
   @override
   State<TransaksiPage> createState() => _TransaksiPageState();
@@ -48,6 +53,12 @@ class _TransaksiPageState extends State<TransaksiPage> {
       _futureTransaksi = _loadData();
     }
     _request.session.addListener(_onSessionChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant TransaksiPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _refreshData();
   }
 
   @override

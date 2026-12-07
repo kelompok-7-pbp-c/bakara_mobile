@@ -8,9 +8,14 @@ import '../models/minat.dart';
 import '../services/minat_service.dart';
 
 class MinatKontakPage extends StatefulWidget {
-  const MinatKontakPage({super.key, this.onGoToLogin});
+  const MinatKontakPage({super.key, this.onGoToLogin, this.isActive = true});
 
   final VoidCallback? onGoToLogin;
+
+  /// True saat tab ini sedang ditampilkan di BakaraShell. Karena shell memakai
+  /// IndexedStack, data dimuat ulang setiap kali tab kembali aktif agar
+  /// perubahan dari tab Transaksi langsung terlihat.
+  final bool isActive;
 
   @override
   State<MinatKontakPage> createState() => _MinatKontakPageState();
@@ -28,6 +33,12 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     _request = context.read<BakaraRequest>();
     _request.session.addListener(_onSessionChanged);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant MinatKontakPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) setState(_load);
   }
 
   @override
@@ -275,14 +286,42 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: Text(_date(item.dibuatPada), style: const TextStyle(color: AppColors.textSecondarySlate, fontSize: 12))),
-              if (isBuyer)
+              if (isBuyer && item.bisaDibatalkan)
                 TextButton.icon(onPressed: _busy ? null : () => _aksi(item, proses: false), icon: const Icon(Icons.delete_outline), label: const Text('Batalkan'))
-              else
+              else if (!isBuyer && item.bisaDiproses)
                 FilledButton.tonalIcon(onPressed: _busy ? null : () => _aksi(item, proses: true), icon: const Icon(Icons.handshake_outlined), label: const Text('Pilih & Proses')),
             ]),
+            if (_statusLabel(item, isBuyer: isBuyer) case final label?) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: AppColors.softCreamBadge, borderRadius: BorderRadius.circular(10)),
+                child: Text(label, style: const TextStyle(color: AppColors.primaryNavy, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+            ],
           ]),
         ),
       );
+
+  /// Keterangan pengganti tombol aksi, mengikuti teks di halaman web.
+  String? _statusLabel(Minat item, {required bool isBuyer}) {
+    switch (item.transaksiStatus) {
+      case 'menunggu':
+        return isBuyer
+            ? 'Menunggu konfirmasi penjual. Kelola lewat tab Transaksi.'
+            : 'Pengajuan peminat ini menunggu konfirmasimu di tab Transaksi.';
+      case 'disetujui':
+        return isBuyer
+            ? 'Transaksi dalam proses. Untuk membatalkan, gunakan tab Transaksi.'
+            : 'Peminat terpilih. Lanjutkan transaksinya di tab Transaksi.';
+    }
+    if (item.barangStatus == 'dalam_proses') return 'Peminat lain sedang diproses.';
+    if (!isBuyer && !item.bisaDiproses && item.barangStatus == 'tersedia') {
+      return 'Ada pengajuan lain yang menunggu di tab Transaksi. Setujui atau tolak dulu sebelum memilih peminat.';
+    }
+    return null;
+  }
 
   String _date(DateTime? date) {
     if (date == null) return 'Minat tercatat';

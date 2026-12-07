@@ -13,6 +13,10 @@ class Minat {
     required this.whatsapp,
     required this.whatsappLink,
     required this.lineId,
+    this.barangStatus = '',
+    this.transaksiStatus = '',
+    this.bisaDiproses = false,
+    this.bisaDibatalkan = false,
   });
 
   final String id;
@@ -28,6 +32,18 @@ class Minat {
   final String whatsapp;
   final String whatsappLink;
   final String lineId;
+
+  /// Status barang: tersedia, dalam_proses, atau selesai.
+  final String barangStatus;
+
+  /// Status transaksi terbaru antara pembeli dan barang ini (boleh kosong).
+  final String transaksiStatus;
+
+  /// Server mengizinkan penjual memilih peminat ini (aturan sama dengan web).
+  final bool bisaDiproses;
+
+  /// Server mengizinkan pembeli membatalkan minat ini.
+  final bool bisaDibatalkan;
 
   bool get isPembeli => peran == 'pembeli';
 
@@ -45,5 +61,9 @@ class Minat {
         whatsapp: json['whatsapp']?.toString() ?? '',
         whatsappLink: json['whatsapp_link']?.toString() ?? '',
         lineId: json['line_id']?.toString() ?? '',
+        barangStatus: json['barang_status']?.toString() ?? '',
+        transaksiStatus: json['transaksi_status']?.toString() ?? '',
+        bisaDiproses: json['bisa_diproses'] == true,
+        bisaDibatalkan: json['bisa_dibatalkan'] == true,
       );
 }
