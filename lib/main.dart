@@ -185,6 +185,7 @@ class _BakaraShellState extends State<BakaraShell> {
     ),
     MinatKontakPage(
       onGoToLogin: () => _onTabTapped(_profileTab),
+      onGoToTransaksi: () => _onTabTapped(_transaksiTab),
       refreshListenable: _minatRefresh,
     ),
     Navigator(
