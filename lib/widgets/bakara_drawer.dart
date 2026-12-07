@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import '../info/screens/bantuan_page.dart';
+import '../info/screens/kebijakan_privasi_page.dart';
+import '../info/screens/tentang_page.dart';
 
 // Drawer navigasi utama Bakara Mobile.
 
@@ -28,118 +31,168 @@ class BakaraDrawer extends StatelessWidget {
     required this.onAuthChanged,
   });
 
+  void _openInfoPage(BuildContext context, Widget page) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    Navigator.pop(context);
+    navigator.push(MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Drawer(
       backgroundColor: AppColors.backgroundWhite,
       child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header Drawer
-                    _DrawerHeader(isLoggedIn: isLoggedIn),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  // Header Drawer
+                  _DrawerHeader(isLoggedIn: isLoggedIn),
 
-                    const Divider(color: AppColors.borderLight, height: 1),
-                    const SizedBox(height: 8),
+                  const Divider(color: AppColors.borderLight, height: 1),
+                  const SizedBox(height: 8),
 
-                    // Navigasi utama
-                    _DrawerItem(
-                      icon: Icons.home_outlined,
-                      activeIcon: Icons.home_rounded,
-                      label: 'Beranda',
-                      isSelected: currentIndex == 0,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onNavigateTo(0);
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.shopping_bag_outlined,
-                      activeIcon: Icons.shopping_bag_rounded,
-                      label: 'Katalog',
-                      isSelected: currentIndex == 1,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onNavigateTo(1);
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.receipt_long_outlined,
-                      activeIcon: Icons.receipt_long_rounded,
-                      label: 'Transaksi',
-                      isSelected: currentIndex == 2,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onNavigateTo(2);
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.handshake_outlined,
-                      activeIcon: Icons.handshake_rounded,
-                      label: 'Minat & Kontak',
-                      isSelected: currentIndex == 3,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onNavigateTo(3);
-                      },
-                    ),
+                  // Navigasi utama
+                  _DrawerItem(
+                    icon: Icons.home_outlined,
+                    activeIcon: Icons.home_rounded,
+                    label: 'Beranda',
+                    isSelected: currentIndex == 0,
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTo(0);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.shopping_bag_outlined,
+                    activeIcon: Icons.shopping_bag_rounded,
+                    label: 'Katalog',
+                    isSelected: currentIndex == 1,
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTo(1);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.receipt_long_outlined,
+                    activeIcon: Icons.receipt_long_rounded,
+                    label: 'Transaksi',
+                    isSelected: currentIndex == 2,
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTo(2);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.handshake_outlined,
+                    activeIcon: Icons.handshake_rounded,
+                    label: 'Minat & Kontak',
+                    isSelected: currentIndex == 3,
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTo(3);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                    label: 'Profile',
+                    isSelected: currentIndex == 4,
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTo(4);
+                    },
+                  ),
 
-                    _DrawerItem(
-                      icon: Icons.person_outline_rounded,
-                      activeIcon: Icons.person_rounded,
-                      label: 'Profile',
-                      isSelected: currentIndex == 4,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onNavigateTo(4);
-                      },
-                    ),
-
-                    const Spacer(),
-                    const Divider(color: AppColors.borderLight, height: 1),
-                    const SizedBox(height: 8),
-
-                    // Tombol Login / Logout
-                    if (!isLoggedIn)
-                      _AuthButton(
-                        label: 'Masuk (Login)',
-                        icon: Icons.login_rounded,
-                        color: AppColors.accentYellow,
-                        textColor: AppColors.primaryNavy,
-                        onTap: () {
-                          Navigator.pop(context);
-                          onAuthChanged();
-                        },
-                      )
-                    else
-                      _AuthButton(
-                        label: 'Keluar (Logout)',
-                        icon: Icons.logout_rounded,
-                        color: AppColors.primaryNavy,
-                        textColor: Colors.white,
-                        onTap: () {
-                          Navigator.pop(context);
-                          onAuthChanged();
-                        },
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+                    child: Divider(color: AppColors.borderLight, height: 1),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 8, 20, 4),
+                    child: Text(
+                      'INFORMASI',
+                      style: TextStyle(
+                        color: AppColors.textSecondarySlate,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
                       ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
+                    ),
+                  ),
+                  _DrawerItem(
+                    icon: Icons.help_outline_rounded,
+                    activeIcon: Icons.help_rounded,
+                    label: 'Bantuan',
+                    isSelected: false,
+                    onTap: () => _openInfoPage(
+                      context,
+                      BantuanPage(onNavigateToTab: onNavigateTo),
+                    ),
+                  ),
+                  _DrawerItem(
+                    icon: Icons.info_outline_rounded,
+                    activeIcon: Icons.info_rounded,
+                    label: 'Tentang Kami',
+                    isSelected: false,
+                    onTap: () => _openInfoPage(
+                      context,
+                      TentangPage(onNavigateToTab: onNavigateTo),
+                    ),
+                  ),
+                  _DrawerItem(
+                    icon: Icons.privacy_tip_outlined,
+                    activeIcon: Icons.privacy_tip_rounded,
+                    label: 'Kebijakan Privasi',
+                    isSelected: false,
+                    onTap: () => _openInfoPage(
+                      context,
+                      KebijakanPrivasiPage(onNavigateToTab: onNavigateTo),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
               ),
             ),
-          ),
+
+            const Divider(color: AppColors.borderLight, height: 1),
+            const SizedBox(height: 8),
+
+            // Tombol Login / Logout
+            if (!isLoggedIn)
+              _AuthButton(
+                label: 'Masuk (Login)',
+                icon: Icons.login_rounded,
+                color: AppColors.accentYellow,
+                textColor: AppColors.primaryNavy,
+                onTap: () {
+                  Navigator.pop(context);
+                  onAuthChanged();
+                },
+              )
+            else
+              _AuthButton(
+                label: 'Keluar (Logout)',
+                icon: Icons.logout_rounded,
+                color: AppColors.primaryNavy,
+                textColor: Colors.white,
+                onTap: () {
+                  Navigator.pop(context);
+                  onAuthChanged();
+                },
+              ),
+            const SizedBox(height: 16),
+          ],
         ),
       ),
     );
   }
 }
 
-// Sub-widget internal 
+// Sub-widget internal
 
 class _DrawerHeader extends StatelessWidget {
   final bool isLoggedIn;

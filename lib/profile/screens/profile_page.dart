@@ -11,6 +11,8 @@ import 'edit_profile_page.dart';
 import '../../auth/screens/login_page.dart';
 import '../../auth/auth_navigation.dart';
 
+import '../../info/widgets/info_footer_links.dart';
+
 /// Sama dengan templates/profil.html di web.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.messages = const []});
@@ -109,6 +111,7 @@ class _ProfilePageState extends State<ProfilePage> {
           label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
           onPressed: () => goTo(context, EditProfilePage(profile: p)),
         ),
+        const InfoFooterLinks(),
       ],
     );
   }

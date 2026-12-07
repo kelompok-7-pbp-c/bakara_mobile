@@ -287,17 +287,22 @@ class _HomePageState extends State<HomePage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isSearching
-                        ? 'Hasil Pencarian "$_searchQuery"'
-                        : 'Baru di Bakara',
-                    style: const TextStyle(
-                      color: AppColors.primaryNavy,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Text(
+                      isSearching
+                          ? 'Hasil Pencarian "$_searchQuery"'
+                          : 'Baru di Bakara',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.primaryNavy,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  if (!isSearching)
+                  if (!isSearching) ...[
+                    const SizedBox(width: 8),
                     TextButton(
                       onPressed: () => widget.onNavigateTo(1),
                       child: const Text(
@@ -309,6 +314,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
