@@ -25,10 +25,12 @@ class BakaraBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      child: Container(
-        height: 68,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Container(
+          height: 68,
         decoration: BoxDecoration(
           color: AppColors.backgroundWhite,
           borderRadius: BorderRadius.circular(36),
@@ -60,6 +62,7 @@ class BakaraBottomNav extends StatelessWidget {
           }),
         ),
       ),
+    )
     );
   }
 }
