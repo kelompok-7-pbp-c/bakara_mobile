@@ -1,8 +1,23 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../config/api_config.dart';
 import '../../services/bakara_request.dart';
 import '../models/transaksi.dart';
 
-//mException khusus ketika pemanggilan API transaksi gagal
+// Hasil pengambilan daftar transaksi beserta indikator apakah berasal dari cache offline.
+class TransaksiFetchResult {
+  const TransaksiFetchResult({
+    required this.items,
+    this.isFromCache = false,
+  });
+
+  final List<Transaksi> items;
+  final bool isFromCache;
+}
+
+// Exception khusus ketika pemanggilan API transaksi gagal
 class TransaksiException implements Exception {
   const TransaksiException(this.message, {this.unauthorized = false});
 
@@ -16,11 +31,15 @@ class TransaksiException implements Exception {
 class TransaksiService {
   TransaksiService._();
 
+  static String _cacheKey(String peran, String status) =>
+      'bakara_cache_trx_${peran}_$status';
+
   // Mengambil daftar transaksi dari DRF menggunakan sesi/token BakaraRequest.
   static Future<List<Transaksi>> fetchTransaksi(
     BakaraRequest request, {
     String status = 'semua',
     String peran = 'semua',
+    String search = '',
   }) async {
     if (!request.loggedIn) {
       throw const TransaksiException(
@@ -35,6 +54,9 @@ class TransaksiService {
     }
     if (peran.isNotEmpty && peran != 'semua') {
       queryParams['peran'] = peran;
+    }
+    if (search.trim().isNotEmpty) {
+      queryParams['search'] = search.trim();
     }
 
     final path = Uri(
@@ -78,7 +100,76 @@ class TransaksiService {
     throw const TransaksiException('Format respons transaksi tidak dikenali.');
   }
 
-  /// Mengirim aksi transaksi ('setujui' | 'tolak' | 'selesai' | 'batalkan').
+  // Mengambil daftar transaksi dari server dan menyimpannya ke cache lokal.
+  // Jika koneksi gagal/offline (bukan error autentikasi), otomatis memuat cache terakhir.
+  static Future<TransaksiFetchResult> fetchTransaksiWithCache(
+    BakaraRequest request, {
+    String status = 'semua',
+    String peran = 'semua',
+    String search = '',
+  }) async {
+    final trimmedSearch = search.trim();
+    final key = _cacheKey(peran, status);
+
+    try {
+      final items = await fetchTransaksi(
+        request,
+        status: status,
+        peran: peran,
+        search: trimmedSearch,
+      );
+
+      if (trimmedSearch.isEmpty) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final encoded = json.encode(items.map((e) => e.toJson()).toList());
+          await prefs.setString(key, encoded);
+        } catch (_) {}
+      }
+
+      return TransaksiFetchResult(items: items, isFromCache: false);
+    } on TransaksiException catch (e) {
+      if (e.unauthorized) rethrow;
+      final cached = await _loadCached(key, trimmedSearch);
+      if (cached != null) {
+        return TransaksiFetchResult(items: cached, isFromCache: true);
+      }
+      rethrow;
+    } catch (_) {
+      final cached = await _loadCached(key, trimmedSearch);
+      if (cached != null) {
+        return TransaksiFetchResult(items: cached, isFromCache: true);
+      }
+      rethrow;
+    }
+  }
+
+  static Future<List<Transaksi>?> _loadCached(
+    String key,
+    String searchQuery,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return null;
+      var items = transaksiFromJson(raw);
+      if (searchQuery.isNotEmpty) {
+        final q = searchQuery.toLowerCase();
+        items = items
+            .where(
+              (t) =>
+                  t.barangNama.toLowerCase().contains(q) ||
+                  t.partnerName.toLowerCase().contains(q),
+            )
+            .toList();
+      }
+      return items;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Mengirim aksi transaksi ('setujui' | 'tolak' | 'selesai' | 'batalkan').
   static Future<Map<String, dynamic>> kirimAksi(
     BakaraRequest request, {
     required String transaksiId,
