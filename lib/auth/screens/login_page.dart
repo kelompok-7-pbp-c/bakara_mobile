@@ -9,6 +9,8 @@ import '../auth_navigation.dart';
 import '../../profile/screens/profile_page.dart';
 import 'register_page.dart';
 
+import '../../info/widgets/info_footer_links.dart';
+
 /// Sama dengan templates/login.html di web.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.messages = const []});
@@ -141,6 +143,7 @@ class _LoginPageState extends State<LoginPage> {
           link: 'Daftar sekarang',
           onTap: () => goTo(context, const RegisterPage()),
         ),
+        const InfoFooterLinks(),
       ],
     );
   }

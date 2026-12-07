@@ -17,6 +17,10 @@ import 'transaksi/screens/transaksi_page.dart';
 import 'profile/screens/profile_page.dart';
 import 'minat_kontak/screens/minat_kontak_page.dart';
 
+import 'info/screens/bantuan_page.dart';
+import 'info/screens/kebijakan_privasi_page.dart';
+import 'info/screens/tentang_page.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
@@ -53,6 +57,9 @@ class BakaraApp extends StatelessWidget {
         routes: {
           '/': (context) => const BakaraShell(),
           '/minat-kontak': (context) => const MinatKontakPage(),
+          '/tentang': (context) => const TentangPage(),
+          '/kebijakan-privasi': (context) => const KebijakanPrivasiPage(),
+          '/bantuan': (context) => const BantuanPage(),
         },
         initialRoute: '/',
       ),
@@ -99,6 +106,12 @@ class BakaraApp extends StatelessWidget {
 /// Shell utama aplikasi — mengelola bottom navigation & drawer state.
 class BakaraShell extends StatefulWidget {
   const BakaraShell({super.key});
+
+  /// Mengambil callback pindah tab milik BakaraShell dari widget turunan
+  /// (termasuk yang berada di dalam nested Navigator tab Profile).
+  static ValueChanged<int>? tabNavigatorOf(BuildContext context) {
+    return context.findAncestorStateOfType<_BakaraShellState>()?._onTabTapped;
+  }
 
   @override
   State<BakaraShell> createState() => _BakaraShellState();

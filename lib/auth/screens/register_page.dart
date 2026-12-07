@@ -10,6 +10,8 @@ import '../../widgets/bakara_widgets.dart';
 import 'login_page.dart';
 import '../auth_navigation.dart';
 
+import '../../info/widgets/info_footer_links.dart';
+
 /// Sama dengan templates/register.html (RegisterForm) di web.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -125,6 +127,7 @@ class _RegisterPageState extends State<RegisterPage> {
           link: 'Masuk',
           onTap: () => goTo(context, const LoginPage()),
         ),
+        const InfoFooterLinks(),
       ],
     );
   }
