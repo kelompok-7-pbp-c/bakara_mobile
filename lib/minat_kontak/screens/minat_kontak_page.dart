@@ -8,9 +8,14 @@ import '../models/minat.dart';
 import '../services/minat_service.dart';
 
 class MinatKontakPage extends StatefulWidget {
-  const MinatKontakPage({super.key, this.onGoToLogin});
+  const MinatKontakPage({super.key, this.onGoToLogin, this.refreshListenable});
 
   final VoidCallback? onGoToLogin;
+
+  /// Dipicu BakaraShell setiap kali tab ini kembali dibuka. Karena shell memakai
+  /// IndexedStack, data dimuat ulang agar perubahan dari tab Transaksi langsung
+  /// terlihat.
+  final Listenable? refreshListenable;
 
   @override
   State<MinatKontakPage> createState() => _MinatKontakPageState();
@@ -27,11 +32,13 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     super.initState();
     _request = context.read<BakaraRequest>();
     _request.session.addListener(_onSessionChanged);
+    widget.refreshListenable?.addListener(_onSessionChanged);
     _load();
   }
 
   @override
   void dispose() {
+    widget.refreshListenable?.removeListener(_onSessionChanged);
     _request.session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -96,9 +103,12 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_message(error)),
+        content: Text(_aksiError(error, proses: proses)),
         backgroundColor: const Color(0xFFB42318),
+        duration: const Duration(seconds: 6),
       ));
+      // Status di server kemungkinan sudah berubah: muat ulang agar tombol sesuai.
+      setState(_load);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -120,6 +130,16 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   }
 
   String _message(Object error) => error.toString().replaceFirst('Exception: ', '');
+
+  /// Pesan gagal aksi, ditambah petunjuk ke tab Transaksi bila penyebabnya
+  /// transaksi aktif (misalnya ada pengajuan MENUNGGU dari pembeli lain).
+  String _aksiError(Object error, {required bool proses}) {
+    final message = _message(error);
+    if (!message.toLowerCase().contains('transaksi aktif')) return message;
+    return proses
+        ? '$message Tolak atau selesaikan dulu pengajuan yang ada di tab Transaksi, lalu pilih peminat lagi.'
+        : '$message Batalkan transaksinya lewat tab Transaksi.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +233,10 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
           if (snapshot.hasError) {
             return _emptyState('Daftar belum dapat dimuat', _message(snapshot.error!));
           }
-          final items = snapshot.data ?? const <Minat>[];
+          // Barang yang sudah selesai terjual tidak relevan lagi di halaman ini.
+          final items = (snapshot.data ?? const <Minat>[])
+              .where((item) => !item.barangSelesai)
+              .toList();
           if (items.isEmpty) {
             return _emptyState(
               isBuyer ? 'Belum ada barang yang diminati' : 'Belum ada peminat',
@@ -275,14 +298,42 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: Text(_date(item.dibuatPada), style: const TextStyle(color: AppColors.textSecondarySlate, fontSize: 12))),
-              if (isBuyer)
+              if (isBuyer && item.bisaDibatalkan)
                 TextButton.icon(onPressed: _busy ? null : () => _aksi(item, proses: false), icon: const Icon(Icons.delete_outline), label: const Text('Batalkan'))
-              else
+              else if (!isBuyer && item.bisaDiproses)
                 FilledButton.tonalIcon(onPressed: _busy ? null : () => _aksi(item, proses: true), icon: const Icon(Icons.handshake_outlined), label: const Text('Pilih & Proses')),
             ]),
+            if (_statusLabel(item, isBuyer: isBuyer) case final label?) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: AppColors.softCreamBadge, borderRadius: BorderRadius.circular(10)),
+                child: Text(label, style: const TextStyle(color: AppColors.primaryNavy, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+            ],
           ]),
         ),
       );
+
+  /// Keterangan pengganti tombol aksi, mengikuti teks di halaman web.
+  String? _statusLabel(Minat item, {required bool isBuyer}) {
+    switch (item.transaksiStatus) {
+      case 'menunggu':
+        return isBuyer
+            ? 'Menunggu konfirmasi penjual. Kelola lewat tab Transaksi.'
+            : 'Pengajuan peminat ini menunggu konfirmasimu di tab Transaksi.';
+      case 'disetujui':
+        return isBuyer
+            ? 'Transaksi dalam proses. Untuk membatalkan, gunakan tab Transaksi.'
+            : 'Peminat terpilih. Lanjutkan transaksinya di tab Transaksi.';
+    }
+    if (item.barangStatus == 'dalam_proses') return 'Peminat lain sedang diproses.';
+    if (!isBuyer && !item.bisaDiproses && item.barangStatus == 'tersedia') {
+      return 'Ada pengajuan lain yang menunggu di tab Transaksi. Setujui atau tolak dulu sebelum memilih peminat.';
+    }
+    return null;
+  }
 
   String _date(DateTime? date) {
     if (date == null) return 'Minat tercatat';

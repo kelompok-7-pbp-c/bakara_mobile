@@ -108,6 +108,7 @@ class _BakaraShellState extends State<BakaraShell> {
   static const _homeTab = 0;
   static const _katalogTab = 1;
   static const _transaksiTab = 2;
+  static const _minatTab = 3;
   static const _profileTab = 4;
 
   int _currentIndex = 0;
@@ -115,12 +116,14 @@ class _BakaraShellState extends State<BakaraShell> {
   final ValueNotifier<int> _homeRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _katalogRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _transaksiRefresh = ValueNotifier<int>(0);
+  final ValueNotifier<int> _minatRefresh = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     _homeRefresh.dispose();
     _katalogRefresh.dispose();
     _transaksiRefresh.dispose();
+    _minatRefresh.dispose();
     super.dispose();
   }
 
@@ -131,6 +134,8 @@ class _BakaraShellState extends State<BakaraShell> {
       _katalogRefresh.value++;
     } else if (index == _transaksiTab && _currentIndex != _transaksiTab) {
       _transaksiRefresh.value++;
+    } else if (index == _minatTab && _currentIndex != _minatTab) {
+      _minatRefresh.value++;
     }
     setState(() => _currentIndex = index);
   }
@@ -162,7 +167,10 @@ class _BakaraShellState extends State<BakaraShell> {
       onGoToLogin: () => _onTabTapped(_profileTab),
       refreshListenable: _transaksiRefresh,
     ),
-    MinatKontakPage(onGoToLogin: () => _onTabTapped(_profileTab)),
+    MinatKontakPage(
+      onGoToLogin: () => _onTabTapped(_profileTab),
+      refreshListenable: _minatRefresh,
+    ),
     Navigator(
       key: _profileNavigator,
       onGenerateRoute: (_) => MaterialPageRoute(
