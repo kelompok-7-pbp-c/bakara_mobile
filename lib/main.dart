@@ -117,7 +117,6 @@ class _BakaraShellState extends State<BakaraShell> {
   final ValueNotifier<int> _katalogRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _transaksiRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _minatRefresh = ValueNotifier<int>(0);
-  final ValueNotifier<int> _notifRefresh = ValueNotifier<int>(0);
 
   @override
   void dispose() {
@@ -125,7 +124,6 @@ class _BakaraShellState extends State<BakaraShell> {
     _katalogRefresh.dispose();
     _transaksiRefresh.dispose();
     _minatRefresh.dispose();
-    _notifRefresh.dispose();
     super.dispose();
   }
 
@@ -139,7 +137,6 @@ class _BakaraShellState extends State<BakaraShell> {
     } else if (index == _minatTab && _currentIndex != _minatTab) {
       _minatRefresh.value++;
     }
-    _notifRefresh.value++;
     setState(() => _currentIndex = index);
   }
 
@@ -191,10 +188,7 @@ class _BakaraShellState extends State<BakaraShell> {
       backgroundColor: AppColors.backgroundWhite,
 
       // App Bar global
-      appBar: BakaraAppBar(
-        onNavigateTo: _onTabTapped,
-        refreshListenable: _notifRefresh,
-      ),
+      appBar: BakaraAppBar(onNavigateTo: _onTabTapped),
 
       // Drawer navigasi global — ikut berubah saat login/logout
       drawer: ValueListenableBuilder<bool>(
