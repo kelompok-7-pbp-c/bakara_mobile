@@ -5,9 +5,12 @@ import '../core/theme/app_colors.dart';
 // Drawer navigasi utama Bakara Mobile.
 
 // Menampilkan navigasi ke semua modul utama beserta
-// tombol Login / Logout yang jelas.
+// penanda halaman aktif dan tombol Login / Logout yang jelas.
 class BakaraDrawer extends StatelessWidget {
-  /// Callback untuk navigasi tab (index sesuai BakaraBottomNav).
+  /// Indeks tab aktif saat ini (mengikuti BakaraBottomNav).
+  final int currentIndex;
+
+  // Callback untuk navigasi tab (index sesuai BakaraBottomNav).
   final ValueChanged<int> onNavigateTo;
 
   // Status login (dari BakaraRequest.session).
@@ -19,6 +22,7 @@ class BakaraDrawer extends StatelessWidget {
 
   const BakaraDrawer({
     super.key,
+    required this.currentIndex,
     required this.onNavigateTo,
     required this.isLoggedIn,
     required this.onAuthChanged,
@@ -45,8 +49,10 @@ class BakaraDrawer extends StatelessWidget {
 
                     // Navigasi utama
                     _DrawerItem(
-                      icon: Icons.home_rounded,
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home_rounded,
                       label: 'Beranda',
+                      isSelected: currentIndex == 0,
                       onTap: () {
                         Navigator.pop(context);
                         onNavigateTo(0);
@@ -54,7 +60,9 @@ class BakaraDrawer extends StatelessWidget {
                     ),
                     _DrawerItem(
                       icon: Icons.shopping_bag_outlined,
+                      activeIcon: Icons.shopping_bag_rounded,
                       label: 'Katalog',
+                      isSelected: currentIndex == 1,
                       onTap: () {
                         Navigator.pop(context);
                         onNavigateTo(1);
@@ -62,7 +70,9 @@ class BakaraDrawer extends StatelessWidget {
                     ),
                     _DrawerItem(
                       icon: Icons.receipt_long_outlined,
+                      activeIcon: Icons.receipt_long_rounded,
                       label: 'Transaksi',
+                      isSelected: currentIndex == 2,
                       onTap: () {
                         Navigator.pop(context);
                         onNavigateTo(2);
@@ -70,7 +80,9 @@ class BakaraDrawer extends StatelessWidget {
                     ),
                     _DrawerItem(
                       icon: Icons.handshake_outlined,
+                      activeIcon: Icons.handshake_rounded,
                       label: 'Minat & Kontak',
+                      isSelected: currentIndex == 3,
                       onTap: () {
                         Navigator.pop(context);
                         onNavigateTo(3);
@@ -163,30 +175,47 @@ class _DrawerHeader extends StatelessWidget {
 
 class _DrawerItem extends StatelessWidget {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
+  final bool isSelected;
   final VoidCallback onTap;
 
   const _DrawerItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
+    required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.primaryNavy, size: 22),
-      title: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.primaryNavy,
-          fontWeight: FontWeight.w500,
-          fontSize: 15,
+    final color =
+        isSelected ? AppColors.primaryNavy : AppColors.textSecondarySlate;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: ListTile(
+        leading: Icon(
+          isSelected ? activeIcon : icon,
+          color: color,
+          size: 22,
         ),
+        title: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 15,
+          ),
+        ),
+        selected: isSelected,
+        selectedTileColor: AppColors.softCreamBadge,
+        tileColor: Colors.transparent,
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 }
