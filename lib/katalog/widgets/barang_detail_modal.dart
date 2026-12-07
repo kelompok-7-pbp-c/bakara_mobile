@@ -13,6 +13,7 @@ class BarangDetailModal extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.onGoToLogin,
+    this.currentUsername,
   });
 
   final Barang barang;
@@ -21,6 +22,7 @@ class BarangDetailModal extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onGoToLogin;
+  final String? currentUsername;
 
   static void show(
     BuildContext context, {
@@ -30,6 +32,7 @@ class BarangDetailModal extends StatelessWidget {
     required VoidCallback onEdit,
     required VoidCallback onDelete,
     VoidCallback? onGoToLogin,
+    String? currentUsername,
   }) {
     showModalBottomSheet(
       context: context,
@@ -42,12 +45,22 @@ class BarangDetailModal extends StatelessWidget {
         onEdit: onEdit,
         onDelete: onDelete,
         onGoToLogin: onGoToLogin,
+        currentUsername: currentUsername,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isOwner = currentUsername != null &&
+        currentUsername!.isNotEmpty &&
+        currentUsername == barang.penjualUsername;
+    final hasManageActions = barang.bisaDiedit || barang.bisaDihapus;
+    final canShowBuyerActions = !isOwner &&
+        (currentUsername != null && currentUsername!.isNotEmpty
+            ? true
+            : !hasManageActions);
+
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.88,
@@ -204,8 +217,8 @@ class BarangDetailModal extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // Tombol aksi sesuai hak akses dan status login
-              if (barang.bisaDiedit || barang.bisaDihapus) ...[
+              // Tombol aksi pemilik / moderator
+              if (hasManageActions) ...[
                 Row(
                   children: [
                     if (barang.bisaDihapus)
@@ -253,49 +266,90 @@ class BarangDetailModal extends StatelessWidget {
                       ),
                   ],
                 ),
-              ] else if (!isLoggedIn) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentYellow,
-                      foregroundColor: AppColors.primaryNavy,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+              ],
+
+              // Tombol aksi pembeli / pengunjung
+              if (canShowBuyerActions) ...[
+                if (hasManageActions) const SizedBox(height: 10),
+                if (!isLoggedIn)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accentYellow,
+                        foregroundColor: AppColors.primaryNavy,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onGoToLogin?.call();
+                      },
+                      icon: const Icon(Icons.login_rounded, size: 18),
+                      label: const Text(
+                        'Masuk untuk Menandai Minat',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onGoToLogin?.call();
-                    },
-                    icon: const Icon(Icons.login_rounded, size: 18),
-                    label: const Text(
-                      'Masuk untuk Menandai Minat',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                  )
+                else if (barang.sudahBerminat)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
                     ),
-                  ),
-                ),
-              ] else if (barang.status == 'tersedia') ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentYellow,
-                      foregroundColor: AppColors.primaryNavy,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A).withAlpha(20),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF16A34A).withAlpha(80),
+                      ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onTandaiMinat();
-                    },
-                    icon: const Icon(Icons.favorite_border_rounded, size: 18),
-                    label: const Text(
-                      'Tandai Minat',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 18,
+                          color: Color(0xFF16A34A),
+                        ),
+                        SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Sudah Ditandai Minat (Cek tab Minat & Kontak)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF16A34A),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (barang.status == 'tersedia')
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accentYellow,
+                        foregroundColor: AppColors.primaryNavy,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onTandaiMinat();
+                      },
+                      icon: const Icon(Icons.favorite_border_rounded, size: 18),
+                      label: const Text(
+                        'Tandai Minat',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ],
           ),

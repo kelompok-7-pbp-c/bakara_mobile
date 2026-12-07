@@ -2,7 +2,7 @@ import '../../config/api_config.dart';
 import '../../services/bakara_request.dart';
 import '../models/barang.dart';
 
-/// opsi untuk dropdown kategori, jenis, dan kondisi barang.
+/// Model opsi sederhana untuk dropdown kategori, jenis, dan kondisi barang.
 class KatalogOption {
   const KatalogOption({required this.value, required this.label});
 
@@ -10,7 +10,7 @@ class KatalogOption {
   final String label;
 }
 
-/// Exception khusus ketika request API Katalog gagal 
+/// Exception khusus ketika request API Katalog gagal.
 class KatalogApiException implements Exception {
   const KatalogApiException(this.message, {this.unauthorized = false});
 
@@ -134,8 +134,18 @@ class KatalogService {
       queryParameters: queryParams.isEmpty ? null : queryParams,
     ).toString();
 
-    final response =
+    var response =
         await request.get(path).timeout(const Duration(seconds: 10));
+
+    // Jika token tersimpan sudah kedaluwarsa/dicabut, bersihkan sesi dan muat ulang sebagai publik
+    if (response is Map &&
+        response.containsKey('detail') &&
+        _isAuthError(response['detail'].toString()) &&
+        request.loggedIn) {
+      request.markLoggedOut();
+      response =
+          await request.get(path).timeout(const Duration(seconds: 10));
+    }
 
     if (response is List) {
       return barangFromJson(response);
@@ -236,11 +246,7 @@ class KatalogService {
         .delete('${ApiConfig.barang}$barangId/')
         .timeout(const Duration(seconds: 10));
 
-    if (response is Map && response.isEmpty) {
-      return;
-    }
-    if (response is Map &&
-        (response.containsKey('detail') || response['status'] == false)) {
+    if (response is Map && response.isNotEmpty) {
       _throwApiError(request, response, 'Gagal menghapus barang.');
     }
   }

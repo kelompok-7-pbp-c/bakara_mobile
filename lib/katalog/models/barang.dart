@@ -41,6 +41,7 @@ class Barang {
   final String diperbaruiPada;
   final bool bisaDiedit;
   final bool bisaDihapus;
+  final bool sudahBerminat;
 
   Barang({
     required this.id,
@@ -64,6 +65,7 @@ class Barang {
     required this.diperbaruiPada,
     required this.bisaDiedit,
     required this.bisaDihapus,
+    this.sudahBerminat = false,
   });
 
   factory Barang.fromJson(Map<String, dynamic> json) => Barang(
@@ -90,6 +92,7 @@ class Barang {
         diperbaruiPada: json['diperbarui_pada']?.toString() ?? '',
         bisaDiedit: json['bisa_diedit'] == true,
         bisaDihapus: json['bisa_dihapus'] == true,
+        sudahBerminat: json['sudah_berminat'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -114,5 +117,6 @@ class Barang {
         'diperbarui_pada': diperbaruiPada,
         'bisa_diedit': bisaDiedit,
         'bisa_dihapus': bisaDihapus,
+        'sudah_berminat': sudahBerminat,
       };
 }

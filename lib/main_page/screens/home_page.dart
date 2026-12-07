@@ -51,6 +51,14 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  String? get _currentUsername {
+    final user = _request.jsonData['user'];
+    if (user is Map) {
+      return user['username']?.toString();
+    }
+    return null;
+  }
+
   Future<List<Barang>> _loadData() {
     return KatalogService.fetchBarang(
       _request,
@@ -62,8 +70,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshData() async {
     if (!mounted) return;
     final future = _loadData();
-    setState(() => _futureBarang = future);
-    await future;
+    setState(() {
+      _futureBarang = future;
+    });
+    try {
+      await future;
+    } catch (_) {
+      // Error UI sudah ditangani oleh FutureBuilder
+    }
   }
 
   void _onSearchChanged(String value) {
@@ -103,6 +117,7 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: Color(0xFF16A34A),
         ),
       );
+      await _refreshData();
     } on KatalogApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,6 +149,43 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleDelete(Barang item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Hapus Barang',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppColors.primaryNavy,
+          ),
+        ),
+        content: Text(
+          'Apakah kamu yakin ingin menghapus "${item.nama}" dari katalog?',
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.textSecondarySlate),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
     try {
       await KatalogService.deleteBarang(_request, item.id);
       if (!mounted) return;
@@ -340,6 +392,7 @@ class _HomePageState extends State<HomePage> {
                           context,
                           barang: item,
                           isLoggedIn: _request.loggedIn,
+                          currentUsername: _currentUsername,
                           onTandaiMinat: () => _handleTandaiMinat(item),
                           onEdit: () => _openEdit(item),
                           onDelete: () => _handleDelete(item),
