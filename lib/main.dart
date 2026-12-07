@@ -186,6 +186,7 @@ class _BakaraShellState extends State<BakaraShell> {
       drawer: ValueListenableBuilder<bool>(
         valueListenable: request.session,
         builder: (context, loggedIn, _) => BakaraDrawer(
+          currentIndex: _currentIndex,
           onNavigateTo: _onTabTapped,
           isLoggedIn: loggedIn,
           onAuthChanged: _onAuthChanged,
