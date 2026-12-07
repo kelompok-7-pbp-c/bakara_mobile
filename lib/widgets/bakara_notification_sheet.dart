@@ -34,11 +34,11 @@ class BakaraNotificationSheet extends StatefulWidget {
 
   final ValueChanged<int>? onNavigateTo;
 
-  static Future<void> show(
+  static void show(
     BuildContext context, {
     ValueChanged<int>? onNavigateTo,
   }) {
-    return showModalBottomSheet<void>(
+    showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

@@ -1,111 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-
 import '../core/theme/app_colors.dart';
-import '../minat_kontak/models/minat.dart';
-import '../minat_kontak/services/minat_service.dart';
-import '../services/bakara_request.dart';
-import '../transaksi/models/transaksi.dart';
-import '../transaksi/services/transaksi_service.dart';
 import 'bakara_notification_sheet.dart';
 
-// App Bar kustom Bakara Mobile dengan badge jumlah notifikasi aktif.
-class BakaraAppBar extends StatefulWidget implements PreferredSizeWidget {
-  const BakaraAppBar({
-    super.key,
-    this.onNavigateTo,
-    this.refreshListenable,
-  });
+// App Bar kustom Bakara Mobile
+class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const BakaraAppBar({super.key, this.onNavigateTo});
 
   final ValueChanged<int>? onNavigateTo;
-  final Listenable? refreshListenable;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  State<BakaraAppBar> createState() => _BakaraAppBarState();
-}
-
-class _BakaraAppBarState extends State<BakaraAppBar>
-    with WidgetsBindingObserver {
-  late final BakaraRequest _request;
-  Timer? _pollTimer;
-  int _notifCount = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _request = context.read<BakaraRequest>();
-    _request.session.addListener(_onSessionChanged);
-    widget.refreshListenable?.addListener(_refreshCount);
-    _refreshCount();
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 20),
-      (_) => _refreshCount(),
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant BakaraAppBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshListenable != widget.refreshListenable) {
-      oldWidget.refreshListenable?.removeListener(_refreshCount);
-      widget.refreshListenable?.addListener(_refreshCount);
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _refreshCount();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    widget.refreshListenable?.removeListener(_refreshCount);
-    _request.session.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
-  void _onSessionChanged() {
-    _refreshCount();
-  }
-
-  Future<void> _refreshCount() async {
-    if (!_request.loggedIn) {
-      if (mounted && _notifCount != 0) {
-        setState(() => _notifCount = 0);
-      }
-      return;
-    }
-
-    try {
-      final results = await Future.wait([
-        TransaksiService.fetchTransaksi(_request)
-            .catchError((_) => <Transaksi>[]),
-        MinatService.fetch(_request, 'penjual').catchError((_) => <Minat>[]),
-      ]);
-
-      final transaksiList = results[0] as List<Transaksi>;
-      final peminatList = results[1] as List<Minat>;
-
-      final activeTrx = transaksiList
-          .where((t) => t.status == 'menunggu' || t.status == 'disetujui')
-          .length;
-      final total = activeTrx + peminatList.length;
-
-      if (mounted && total != _notifCount) {
-        setState(() => _notifCount = total);
-      }
-    } catch (_) {}
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,50 +46,15 @@ class _BakaraAppBarState extends State<BakaraAppBar>
 
       actions: [
         IconButton(
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(
-                Icons.notifications_none_rounded,
-                color: AppColors.primaryNavy,
-              ),
-              if (_notifCount > 0)
-                Positioned(
-                  right: -4,
-                  top: -4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    constraints: const BoxConstraints(
-                      minWidth: 16,
-                      minHeight: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _notifCount > 9 ? '9+' : '$_notifCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          icon: const Icon(
+            Icons.notifications_none_rounded,
+            color: AppColors.primaryNavy,
           ),
           tooltip: 'Notifikasi',
-          onPressed: () async {
-            await BakaraNotificationSheet.show(
-              context,
-              onNavigateTo: widget.onNavigateTo,
-            );
-            _refreshCount();
-          },
+          onPressed: () => BakaraNotificationSheet.show(
+            context,
+            onNavigateTo: onNavigateTo,
+          ),
         ),
         const SizedBox(width: 4),
       ],
