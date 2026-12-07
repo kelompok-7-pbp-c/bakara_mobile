@@ -8,14 +8,14 @@ import '../models/minat.dart';
 import '../services/minat_service.dart';
 
 class MinatKontakPage extends StatefulWidget {
-  const MinatKontakPage({super.key, this.onGoToLogin, this.isActive = true});
+  const MinatKontakPage({super.key, this.onGoToLogin, this.refreshListenable});
 
   final VoidCallback? onGoToLogin;
 
-  /// True saat tab ini sedang ditampilkan di BakaraShell. Karena shell memakai
-  /// IndexedStack, data dimuat ulang setiap kali tab kembali aktif agar
-  /// perubahan dari tab Transaksi langsung terlihat.
-  final bool isActive;
+  /// Dipicu BakaraShell setiap kali tab ini kembali dibuka. Karena shell memakai
+  /// IndexedStack, data dimuat ulang agar perubahan dari tab Transaksi langsung
+  /// terlihat.
+  final Listenable? refreshListenable;
 
   @override
   State<MinatKontakPage> createState() => _MinatKontakPageState();
@@ -32,17 +32,13 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     super.initState();
     _request = context.read<BakaraRequest>();
     _request.session.addListener(_onSessionChanged);
+    widget.refreshListenable?.addListener(_onSessionChanged);
     _load();
   }
 
   @override
-  void didUpdateWidget(covariant MinatKontakPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isActive && !oldWidget.isActive) setState(_load);
-  }
-
-  @override
   void dispose() {
+    widget.refreshListenable?.removeListener(_onSessionChanged);
     _request.session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -107,9 +103,12 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_message(error)),
+        content: Text(_aksiError(error, proses: proses)),
         backgroundColor: const Color(0xFFB42318),
+        duration: const Duration(seconds: 6),
       ));
+      // Status di server kemungkinan sudah berubah: muat ulang agar tombol sesuai.
+      setState(_load);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -131,6 +130,16 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   }
 
   String _message(Object error) => error.toString().replaceFirst('Exception: ', '');
+
+  /// Pesan gagal aksi, ditambah petunjuk ke tab Transaksi bila penyebabnya
+  /// transaksi aktif (misalnya ada pengajuan MENUNGGU dari pembeli lain).
+  String _aksiError(Object error, {required bool proses}) {
+    final message = _message(error);
+    if (!message.toLowerCase().contains('transaksi aktif')) return message;
+    return proses
+        ? '$message Tolak atau selesaikan dulu pengajuan yang ada di tab Transaksi, lalu pilih peminat lagi.'
+        : '$message Batalkan transaksinya lewat tab Transaksi.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +233,10 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
           if (snapshot.hasError) {
             return _emptyState('Daftar belum dapat dimuat', _message(snapshot.error!));
           }
-          final items = snapshot.data ?? const <Minat>[];
+          // Barang yang sudah selesai terjual tidak relevan lagi di halaman ini.
+          final items = (snapshot.data ?? const <Minat>[])
+              .where((item) => !item.barangSelesai)
+              .toList();
           if (items.isEmpty) {
             return _emptyState(
               isBuyer ? 'Belum ada barang yang diminati' : 'Belum ada peminat',

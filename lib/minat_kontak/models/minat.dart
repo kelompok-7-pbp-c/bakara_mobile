@@ -47,7 +47,27 @@ class Minat {
 
   bool get isPembeli => peran == 'pembeli';
 
-  factory Minat.fromJson(Map<String, dynamic> json) => Minat(
+  /// Transaksi MENUNGGU/DISETUJUI antara pembeli ini dan barangnya masih berjalan.
+  bool get transaksiAktif =>
+      transaksiStatus == 'menunggu' || transaksiStatus == 'disetujui';
+
+  /// Barang sudah terjual; minat seperti ini tidak perlu ditampilkan lagi.
+  bool get barangSelesai => barangStatus == 'selesai';
+
+  factory Minat.fromJson(Map<String, dynamic> json) {
+    final barangStatus = json['barang_status']?.toString() ?? '';
+    final transaksiStatus = json['transaksi_status']?.toString() ?? '';
+    final aktif = transaksiStatus == 'menunggu' || transaksiStatus == 'disetujui';
+    // Backend lama belum mengirim bisa_diproses / bisa_dibatalkan. Kalau begitu,
+    // turunkan dari status yang ada supaya tombol tidak hilang semua; server
+    // tetap menolak aksi yang tidak sah.
+    final bisaDiproses = json.containsKey('bisa_diproses')
+        ? json['bisa_diproses'] == true
+        : !aktif && (barangStatus.isEmpty || barangStatus == 'tersedia');
+    final bisaDibatalkan = json.containsKey('bisa_dibatalkan')
+        ? json['bisa_dibatalkan'] == true
+        : !aktif && barangStatus != 'selesai';
+    return Minat(
         id: json['id']?.toString() ?? '',
         barangId: json['barang']?.toString() ?? '',
         barangNama: json['barang_nama']?.toString() ?? 'Barang',
@@ -61,9 +81,10 @@ class Minat {
         whatsapp: json['whatsapp']?.toString() ?? '',
         whatsappLink: json['whatsapp_link']?.toString() ?? '',
         lineId: json['line_id']?.toString() ?? '',
-        barangStatus: json['barang_status']?.toString() ?? '',
-        transaksiStatus: json['transaksi_status']?.toString() ?? '',
-        bisaDiproses: json['bisa_diproses'] == true,
-        bisaDibatalkan: json['bisa_dibatalkan'] == true,
+        barangStatus: barangStatus,
+        transaksiStatus: transaksiStatus,
+        bisaDiproses: bisaDiproses,
+        bisaDibatalkan: bisaDibatalkan,
       );
+  }
 }

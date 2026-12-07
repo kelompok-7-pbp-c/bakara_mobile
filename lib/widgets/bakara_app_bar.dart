@@ -1,28 +1,15 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import 'bakara_notification_sheet.dart';
 
-/// App Bar kustom Bakara Mobile.
-///
-/// - Kiri  : tombol hamburger menu → membuka Drawer
-/// - Tengah: logo teks "Bakara" + ikon tas belanja aksen kuning
-/// - Kanan : ikon lonceng notifikasi
+// App Bar kustom Bakara Mobile
 class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const BakaraAppBar({super.key});
+  const BakaraAppBar({super.key, this.onNavigateTo});
+
+  final ValueChanged<int>? onNavigateTo;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  void _showNotificationSnackBar(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Fitur ini sedang dikembangkan'),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: AppColors.primaryNavy,
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +20,6 @@ class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
       shadowColor: AppColors.shadowColor,
       surfaceTintColor: Colors.transparent,
 
-      // Tombol hamburger kiri
       leading: Builder(
         builder: (ctx) => IconButton(
           icon: const Icon(Icons.menu, color: AppColors.primaryNavy),
@@ -42,7 +28,6 @@ class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
 
-      // Logo tengah
       centerTitle: true,
       title: Image.asset(
         'assets/images/logo-bakara.webp',
@@ -59,7 +44,6 @@ class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
 
-      // Tombol notifikasi kanan
       actions: [
         IconButton(
           icon: const Icon(
@@ -67,7 +51,10 @@ class BakaraAppBar extends StatelessWidget implements PreferredSizeWidget {
             color: AppColors.primaryNavy,
           ),
           tooltip: 'Notifikasi',
-          onPressed: () => _showNotificationSnackBar(context),
+          onPressed: () => BakaraNotificationSheet.show(
+            context,
+            onNavigateTo: onNavigateTo,
+          ),
         ),
         const SizedBox(width: 4),
       ],

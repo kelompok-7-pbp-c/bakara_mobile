@@ -1,0 +1,299 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/theme/app_colors.dart';
+import '../minat_kontak/models/minat.dart';
+import '../minat_kontak/services/minat_service.dart';
+import '../services/bakara_request.dart';
+import '../transaksi/models/transaksi.dart';
+import '../transaksi/services/transaksi_service.dart';
+
+// Item notifikasi gabungan dari modul Transaksi dan Minat
+class _BakaraNotifItem {
+  const _BakaraNotifItem({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.targetTab,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final int targetTab;
+}
+
+// Modal bottom sheet untuk menampilkan notifikasi di BakaraAppBar
+class BakaraNotificationSheet extends StatefulWidget {
+  const BakaraNotificationSheet({
+    super.key,
+    required this.onNavigateTo,
+  });
+
+  final ValueChanged<int>? onNavigateTo;
+
+  static void show(
+    BuildContext context, {
+    ValueChanged<int>? onNavigateTo,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BakaraNotificationSheet(onNavigateTo: onNavigateTo),
+    );
+  }
+
+  @override
+  State<BakaraNotificationSheet> createState() =>
+      _BakaraNotificationSheetState();
+}
+
+class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
+  late final BakaraRequest _request;
+  late Future<List<_BakaraNotifItem>> _futureNotifs;
+
+  @override
+  void initState() {
+    super.initState();
+    _request = context.read<BakaraRequest>();
+    _futureNotifs = _loadNotifications();
+  }
+
+  Future<List<_BakaraNotifItem>> _loadNotifications() async {
+    if (!_request.loggedIn) return const [];
+
+    final items = <_BakaraNotifItem>[];
+
+    try {
+      final results = await Future.wait([
+        TransaksiService.fetchTransaksi(_request).catchError((_) => <Transaksi>[]),
+        MinatService.fetch(_request, 'penjual').catchError((_) => <Minat>[]),
+      ]);
+
+      final transaksiList = results[0] as List<Transaksi>;
+      final peminatList = results[1] as List<Minat>;
+
+      for (final t in transaksiList) {
+        if (t.status == 'menunggu') {
+          items.add(
+            _BakaraNotifItem(
+              icon: Icons.hourglass_top_rounded,
+              color: const Color(0xFFD97706),
+              title: t.isPenjual
+                  ? 'Pengajuan Transaksi Baru'
+                  : 'Menunggu Konfirmasi Penjual',
+              subtitle: '${t.barangNama} • ${t.partnerName}',
+              targetTab: 2,
+            ),
+          );
+        } else if (t.status == 'disetujui') {
+          items.add(
+            _BakaraNotifItem(
+              icon: Icons.local_shipping_outlined,
+              color: const Color(0xFF2563EB),
+              title: 'Transaksi Dalam Proses',
+              subtitle: '${t.barangNama} • ${t.partnerName}',
+              targetTab: 2,
+            ),
+          );
+        }
+      }
+
+      for (final m in peminatList) {
+        items.add(
+          _BakaraNotifItem(
+            icon: Icons.favorite_rounded,
+            color: const Color(0xFF16A34A),
+            title: 'Peminat Barang: ${m.barangNama}',
+            subtitle: '${m.namaKontak.isNotEmpty ? m.namaKontak : m.pembeliUsername} tertarik pada barangmu',
+            targetTab: 3,
+          ),
+        );
+      }
+    } catch (_) {}
+
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.72,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.backgroundWhite,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withAlpha(80),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const Text(
+              'Notifikasi',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primaryNavy,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (!_request.loggedIn)
+              _buildGuestView()
+            else
+              Flexible(
+                child: FutureBuilder<List<_BakaraNotifItem>>(
+                  future: _futureNotifs,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryNavy,
+                          ),
+                        ),
+                      );
+                    }
+                    final list = snapshot.data ?? const [];
+                    if (list.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.notifications_off_outlined,
+                                size: 40,
+                                color: AppColors.textSecondarySlate,
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'Belum ada notifikasi aktif.',
+                                style: TextStyle(
+                                  color: AppColors.textSecondarySlate,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = list[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: item.color.withAlpha(24),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(item.icon, color: item.color, size: 20),
+                          ),
+                          title: Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryNavy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            item.subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondarySlate,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondarySlate,
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            widget.onNavigateTo?.call(item.targetTab);
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuestView() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.notifications_none_rounded,
+            size: 44,
+            color: AppColors.primaryNavy,
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Masuk terlebih dahulu untuk melihat notifikasi transaksi dan peminat barangmu.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondarySlate,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accentYellow,
+                foregroundColor: AppColors.primaryNavy,
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                widget.onNavigateTo?.call(4);
+              },
+              child: const Text(
+                'Ke Halaman Masuk',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
