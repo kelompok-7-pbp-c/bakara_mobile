@@ -97,9 +97,17 @@ class _BakaraAppBarState extends State<BakaraAppBar>
       final peminatList = results[1] as List<Minat>;
 
       final activeTrx = transaksiList
-          .where((t) => t.status == 'menunggu' || t.status == 'disetujui')
+          .where(
+            (t) =>
+                t.status == 'menunggu' ||
+                t.status == 'disetujui' ||
+                (t.status == 'selesai' && !t.isPenjual && !t.sudahDiulas),
+          )
           .length;
-      final total = activeTrx + peminatList.length;
+      final activeMinat = peminatList
+          .where((m) => m.barangStatus != 'selesai')
+          .length;
+      final total = activeTrx + activeMinat;
 
       if (mounted && total != _notifCount) {
         setState(() => _notifCount = total);

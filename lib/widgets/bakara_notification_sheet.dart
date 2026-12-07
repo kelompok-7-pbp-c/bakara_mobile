@@ -16,6 +16,7 @@ class _BakaraNotifItem {
     required this.title,
     required this.subtitle,
     required this.targetTab,
+    required this.timestamp,
   });
 
   final IconData icon;
@@ -23,6 +24,7 @@ class _BakaraNotifItem {
   final String title;
   final String subtitle;
   final int targetTab;
+  final DateTime timestamp;
 }
 
 // Modal bottom sheet untuk menampilkan notifikasi di BakaraAppBar
@@ -76,7 +78,8 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
       final transaksiList = results[0] as List<Transaksi>;
       final peminatList = results[1] as List<Minat>;
 
-      for (final t in transaksiList) {
+    for (final t in transaksiList) {
+        final ts = t.waktuUpdate ?? DateTime.fromMillisecondsSinceEpoch(0);
         if (t.status == 'menunggu') {
           items.add(
             _BakaraNotifItem(
@@ -85,8 +88,11 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
               title: t.isPenjual
                   ? 'Pengajuan Transaksi Baru'
                   : 'Menunggu Konfirmasi Penjual',
-              subtitle: '${t.barangNama} • ${t.partnerName}',
+              subtitle: t.isPenjual
+                  ? '${t.barangNama} • ${t.partnerName} menunggu persetujuanmu'
+                  : '${t.barangNama} • Pengajuanmu sedang ditinjau ${t.partnerName}',
               targetTab: 2,
+              timestamp: ts,
             ),
           );
         } else if (t.status == 'disetujui') {
@@ -94,25 +100,49 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
             _BakaraNotifItem(
               icon: Icons.local_shipping_outlined,
               color: const Color(0xFF2563EB),
-              title: 'Transaksi Dalam Proses',
-              subtitle: '${t.barangNama} • ${t.partnerName}',
+              title: t.isPenjual
+                  ? 'Transaksi Dalam Proses'
+                  : 'Pengajuan Disetujui Penjual!',
+              subtitle: t.isPenjual
+                  ? '${t.barangNama} • Segera atur serah terima dengan ${t.partnerName}'
+                  : '${t.barangNama} • Hubungi ${t.partnerName} untuk serah terima barang',
               targetTab: 2,
+              timestamp: ts,
+            ),
+          );
+        } else if (t.status == 'selesai' && !t.isPenjual && !t.sudahDiulas) {
+          items.add(
+            _BakaraNotifItem(
+              icon: Icons.star_rounded,
+              color: const Color(0xFFD97706),
+              title: 'Transaksi Selesai — Yuk Beri Ulasan!',
+              subtitle:
+                  '${t.barangNama} • Bagikan pengalamanmu dengan ${t.partnerName}',
+              targetTab: 2,
+              timestamp: ts,
             ),
           );
         }
       }
 
       for (final m in peminatList) {
+        if (m.barangStatus == 'selesai') continue;
+        final namaPeminat = m.namaKontak.isNotEmpty
+            ? m.namaKontak
+            : m.pembeliUsername;
         items.add(
           _BakaraNotifItem(
             icon: Icons.favorite_rounded,
             color: const Color(0xFF16A34A),
             title: 'Peminat Barang: ${m.barangNama}',
-            subtitle: '${m.namaKontak.isNotEmpty ? m.namaKontak : m.pembeliUsername} tertarik pada barangmu',
+            subtitle: '$namaPeminat tertarik pada barangmu',
             targetTab: 3,
+            timestamp: m.dibuatPada ?? DateTime.fromMillisecondsSinceEpoch(0),
           ),
         );
       }
+
+      items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     } catch (_) {}
 
     return items;
