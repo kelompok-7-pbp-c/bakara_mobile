@@ -38,6 +38,7 @@ class Transaksi {
   final String statusDisplay;
   final String catatanPembeli;
   final String dibuatPadaDisplay;
+  final DateTime? waktuUpdate;
   final bool isPenjual;
   final String partnerRole;
   final String partnerName;
@@ -66,6 +67,7 @@ class Transaksi {
     required this.statusDisplay,
     required this.catatanPembeli,
     required this.dibuatPadaDisplay,
+    this.waktuUpdate,
     required this.isPenjual,
     required this.partnerRole,
     required this.partnerName,
@@ -95,6 +97,9 @@ class Transaksi {
         statusDisplay: json['status_display']?.toString() ?? 'Menunggu Persetujuan',
         catatanPembeli: json['catatan_pembeli']?.toString() ?? '',
         dibuatPadaDisplay: json['dibuat_pada_display']?.toString() ?? '',
+        waktuUpdate: DateTime.tryParse(
+          (json['diperbarui_pada'] ?? json['dibuat_pada'])?.toString() ?? '',
+        ),
         isPenjual: json['is_penjual'] == true,
         partnerRole: json['partner_role']?.toString() ?? 'Partner',
         partnerName: json['partner_name']?.toString() ?? 'Pengguna Bakara',
