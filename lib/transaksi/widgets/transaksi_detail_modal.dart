@@ -228,37 +228,6 @@ class TransaksiDetailModal extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              const Text(
-                'Catatan Pembeli',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryNavy,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.softCreamBadge.withAlpha(80),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppColors.accentYellow.withAlpha(80),
-                  ),
-                ),
-                child: Text(
-                  transaksi.catatanPembeli.isNotEmpty
-                      ? transaksi.catatanPembeli
-                      : 'Tidak ada catatan tambahan.',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.primaryNavy,
-                    height: 1.4,
-                  ),
-                ),
-              ),
               if (transaksi.bisaDisetujui ||
                   transaksi.bisaDitolak ||
                   transaksi.bisaDiselesaikan ||
