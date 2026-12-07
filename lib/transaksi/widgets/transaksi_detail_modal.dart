@@ -2,22 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../models/transaksi.dart';
+import '../../review/screens/review_form_page.dart';
+import '../../review/screens/review_list_page.dart';
 
 // Modal bottom sheet untuk menampilkan rincian lengkap transaksi.
 class TransaksiDetailModal extends StatelessWidget {
   final Transaksi transaksi;
   final Function(String aksi) onAksi;
+   final VoidCallback? onRefresh;
 
   const TransaksiDetailModal({
     super.key,
     required this.transaksi,
     required this.onAksi,
+    this.onRefresh,
   });
 
   static void show(
     BuildContext context, {
     required Transaksi transaksi,
     required Function(String aksi) onAksi,
+    VoidCallback? onRefresh,
   }) {
     showModalBottomSheet(
       context: context,
@@ -26,6 +31,7 @@ class TransaksiDetailModal extends StatelessWidget {
       builder: (context) => TransaksiDetailModal(
         transaksi: transaksi,
         onAksi: onAksi,
+        onRefresh: onRefresh,
       ),
     );
   }
@@ -341,16 +347,16 @@ class TransaksiDetailModal extends StatelessWidget {
                         foregroundColor: AppColors.primaryNavy,
                         side: const BorderSide(color: AppColors.primaryNavy),
                       ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Lihat Ulasan akan terhubung dengan modul Review.',
-                            ),
-                          ),
-                        );
-                      },
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      final changed = await navigator.push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => ReviewListPage(transaksi: transaksi),
+                        ),
+                      );
+                      if (changed == true) onRefresh?.call();
+                    },
                       child: const Text('Lihat Ulasan'),
                     ),
                   )
@@ -362,15 +368,15 @@ class TransaksiDetailModal extends StatelessWidget {
                         backgroundColor: AppColors.accentYellow,
                         foregroundColor: AppColors.primaryNavy,
                       ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Beri Ulasan akan terhubung dengan modul Review.',
-                            ),
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        navigator.pop();
+                        final submitted = await navigator.push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => ReviewFormPage(transaksi: transaksi),
                           ),
                         );
+                        if (submitted == true) onRefresh?.call();
                       },
                       child: const Text(
                         'Beri Ulasan',
