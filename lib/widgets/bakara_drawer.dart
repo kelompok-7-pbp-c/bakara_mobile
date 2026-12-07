@@ -89,6 +89,17 @@ class BakaraDrawer extends StatelessWidget {
                       },
                     ),
 
+                    _DrawerItem(
+                      icon: Icons.person_outline_rounded,
+                      activeIcon: Icons.person_rounded,
+                      label: 'Profile',
+                      isSelected: currentIndex == 4,
+                      onTap: () {
+                        Navigator.pop(context);
+                        onNavigateTo(4);
+                      },
+                    ),
+
                     const Spacer(),
                     const Divider(color: AppColors.borderLight, height: 1),
                     const SizedBox(height: 8),
