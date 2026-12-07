@@ -113,10 +113,8 @@ class _ReviewListPageState extends State<ReviewListPage> {
     final updated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => ReviewFormPage(
-          transaksi: widget.transaksi,
-          existingReview: review,
-        ),
+        builder: (_) =>
+            ReviewFormPage(transaksi: widget.transaksi, existingReview: review),
       ),
     );
     if (updated == true && mounted) {
@@ -136,9 +134,7 @@ class _ReviewListPageState extends State<ReviewListPage> {
             color: AppColors.primaryNavy,
           ),
         ),
-        content: const Text(
-          'Ulasan yang dihapus tidak dapat dikembalikan.',
-        ),
+        content: const Text('Ulasan yang dihapus tidak dapat dikembalikan.'),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
           TextButton(
@@ -176,8 +172,9 @@ class _ReviewListPageState extends State<ReviewListPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result['message']?.toString() ?? 'Selesai.'),
-        backgroundColor:
-            success ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+        backgroundColor: success
+            ? const Color(0xFF16A34A)
+            : const Color(0xFFDC2626),
       ),
     );
 
@@ -191,7 +188,8 @@ class _ReviewListPageState extends State<ReviewListPage> {
     if (widget.title != null && widget.title!.isNotEmpty) {
       return widget.title!;
     }
-    if (widget.revieweeUsername != null && widget.revieweeUsername!.isNotEmpty) {
+    if (widget.revieweeUsername != null &&
+        widget.revieweeUsername!.isNotEmpty) {
       return 'Ulasan @${widget.revieweeUsername}';
     }
     return 'Ulasan';
@@ -239,21 +237,42 @@ class _ReviewListPageState extends State<ReviewListPage> {
                 color: AppColors.primaryNavy,
               ),
               tooltip: 'Segarkan',
-              onPressed: _isMutating ? null : () => _refresh(refreshSummary: true),
+              onPressed: _isMutating
+                  ? null
+                  : () => _refresh(refreshSummary: true),
             ),
           ],
         ),
         body: Column(
           children: [
-            if (widget.transaksi != null)
-              _buildTransaksiHeader(widget.transaksi!)
-            else
+            if (widget.transaksi != null) ...[
+              _buildTransaksiHeader(widget.transaksi!),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Ulasan Transaksi',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondarySlate,
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
               RatingSummaryCard(
                 reviews: _summaryReviews,
                 selectedRating: _selectedRating,
                 onSelectRating: _onSelectRating,
               ),
-            const Divider(height: 1, thickness: 1, color: AppColors.borderLight),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColors.borderLight,
+              ),
+            ],
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primaryNavy,
@@ -306,8 +325,13 @@ class _ReviewListPageState extends State<ReviewListPage> {
 
   Widget _buildTransaksiHeader(Transaksi t) {
     return Container(
-      color: AppColors.backgroundWhite,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderLight),
+      ),
       child: Row(
         children: [
           ClipRRect(
@@ -401,10 +425,7 @@ class _ReviewListPageState extends State<ReviewListPage> {
   Widget _buildEmptyState() {
     final t = widget.transaksi;
     final canWriteReview =
-        t != null &&
-        t.status == 'selesai' &&
-        !t.isPenjual &&
-        _request.loggedIn;
+        t != null && t.status == 'selesai' && !t.isPenjual && _request.loggedIn;
 
     return Center(
       child: SingleChildScrollView(

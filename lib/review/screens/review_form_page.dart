@@ -132,83 +132,153 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeaderCard(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
-            const Text(
-              'Berikan Rating',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryNavy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            RatingInput(
-              rating: _rating,
-              enabled: !_isSubmitting,
-              errorText: _ratingError,
-              onChanged: (nilai) => setState(() {
-                _rating = nilai;
-                _ratingError = null;
-              }),
-            ),
-            const SizedBox(height: 24),
-
-            const Text(
-              'Ulasan (opsional)',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryNavy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _komentarController,
-              maxLines: 5,
-              maxLength: ReviewService.maxKomentarLength,
-              enabled: !_isSubmitting,
-              decoration: InputDecoration(
-                hintText: 'Ceritakan pengalamanmu bertransaksi...',
-                filled: true,
-                fillColor: AppColors.backgroundWhite,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderLight),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.borderLight),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.primaryNavy,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            SizedBox(
+            // Panel form putih mengikuti .review-panel di versi Web
+            Container(
               width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _submit,
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.backgroundWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _isEditMode ? 'Edit Ulasan' : 'Tulis Ulasan',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Rating',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: RatingInput(
+                      rating: _rating,
+                      enabled: !_isSubmitting,
+                      errorText: _ratingError,
+                      onChanged: (nilai) => setState(() {
+                        _rating = nilai;
+                        _ratingError = null;
+                      }),
+                    ),
+                  ),
+                  if (_rating > 0) ...[
+                    const SizedBox(height: 6),
+                    Center(
+                      child: Text(
+                        const {
+                          1: 'Sangat Kurang',
+                          2: 'Kurang',
+                          3: 'Cukup',
+                          4: 'Baik',
+                          5: 'Sangat Puas',
+                        }[_rating]!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryNavy,
                         ),
-                      )
-                    : Text(
-                        _isEditMode ? 'Simpan Perubahan' : 'Kirim Ulasan',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Ulasan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _komentarController,
+                    maxLines: 4,
+                    maxLength: ReviewService.maxKomentarLength,
+                    enabled: !_isSubmitting,
+                    decoration: InputDecoration(
+                      hintText: 'Ceritakan pengalamanmu bertransaksi...',
+                      helperText: 'Opsional, maksimal 500 karakter.',
+                      filled: true,
+                      fillColor: AppColors.backgroundLight,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.borderLight),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.borderLight),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryNavy,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primaryNavy,
+                            side: const BorderSide(color: AppColors.borderLight),
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => Navigator.pop(context, false),
+                          child: const Text(
+                            'Batal',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 46,
+                          child: ElevatedButton(
+                            onPressed: _isSubmitting ? null : _submit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.primaryNavy,
+                                    ),
+                                  )
+                                : Text(
+                                    _isEditMode ? 'Simpan Perubahan' : 'Kirim Ulasan',
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
