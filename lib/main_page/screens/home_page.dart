@@ -1,213 +1,461 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_colors.dart';
+import '../../katalog/models/barang.dart';
+import '../../katalog/screens/barang_form_page.dart';
+import '../../katalog/services/katalog_service.dart';
+import '../../katalog/widgets/barang_card.dart';
+import '../../katalog/widgets/barang_detail_modal.dart';
+import '../../services/bakara_request.dart';
 
-/// Halaman Beranda utama Bakara Mobile.
-/// Berisi: Search Bar dan Hero Section adaptasi web Bakara.
-class HomePage extends StatelessWidget {
-  /// Callback untuk navigasi ke tab tertentu di bottom nav
+// Halaman Beranda utama Bakara Mobile.
+class HomePage extends StatefulWidget {
+  const HomePage({
+    super.key,
+    required this.onNavigateTo,
+    this.refreshListenable,
+  });
+
   final ValueChanged<int> onNavigateTo;
-
-  const HomePage({super.key, required this.onNavigateTo});
+  final Listenable? refreshListenable;
 
   @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Search Bar ──────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: _SearchBar(),
-          ),
-
-          // ── Hero Section ────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-            child: _HeroSection(onNavigateTo: onNavigateTo),
-          ),
-        ],
-      ),
-    );
-  }
+  State<HomePage> createState() => _HomePageState();
 }
 
-// ── Search Bar ───────────────────────────────────────────────────────────────
+class _HomePageState extends State<HomePage> {
+  late final BakaraRequest _request;
+  late Future<List<Barang>> _futureBarang;
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer;
+  String _searchQuery = '';
 
-class _SearchBar extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: AppColors.backgroundLight,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          const Icon(Icons.search_rounded, color: AppColors.textSecondarySlate, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              readOnly: true,
-              decoration: const InputDecoration(
-                hintText: 'Cari Jaket Lab, Kalkulator',
-                hintStyle: TextStyle(
-                  color: AppColors.textSecondarySlate,
-                  fontSize: 14,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
+  void initState() {
+    super.initState();
+    _request = context.read<BakaraRequest>();
+    _futureBarang = _loadData();
+    _request.session.addListener(_refreshData);
+    widget.refreshListenable?.addListener(_refreshData);
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.dispose();
+    widget.refreshListenable?.removeListener(_refreshData);
+    _request.session.removeListener(_refreshData);
+    super.dispose();
+  }
+
+  Future<List<Barang>> _loadData() {
+    return KatalogService.fetchBarang(
+      _request,
+      search: _searchQuery,
+      sort: '-dibuat_pada',
     );
   }
-}
 
-// ── Hero Section ─────────────────────────────────────────────────────────────
+  Future<void> _refreshData() async {
+    if (!mounted) return;
+    final future = _loadData();
+    setState(() => _futureBarang = future);
+    await future;
+  }
 
-class _HeroSection extends StatelessWidget {
-  final ValueChanged<int> onNavigateTo;
-  const _HeroSection({required this.onNavigateTo});
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = value.trim();
+        _futureBarang = _loadData();
+      });
+    });
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Badge pill krem
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.softCreamBadge,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.accentYellow.withAlpha(80)),
+  void _clearSearch() {
+    _debounceTimer?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _futureBarang = _loadData();
+    });
+  }
+
+  Future<void> _handleTandaiMinat(Barang item) async {
+    if (!_request.loggedIn) {
+      widget.onNavigateTo(4);
+      return;
+    }
+    try {
+      await KatalogService.tandaiMinat(_request, item.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Minat berhasil dicatat! Cek tab Minat & Kontak untuk menghubungi penjual.',
           ),
-          child: const Text(
-            'Platform Berbagi Barang Khusus Mahasiswa UI',
-            style: TextStyle(
-              color: AppColors.primaryNavy,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          backgroundColor: Color(0xFF16A34A),
         ),
+      );
+    } on KatalogApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      if (e.unauthorized) widget.onNavigateTo(4);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan koneksi: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
 
-        const SizedBox(height: 16),
+  Future<void> _openEdit(Barang item) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => BarangFormPage(barang: item)),
+    );
+    if (saved == true && mounted) {
+      await _refreshData();
+    }
+  }
 
-        // Layout 2 kolom: teks kiri, ilustrasi kanan
-        Row(
+  Future<void> _handleDelete(Barang item) async {
+    try {
+      await KatalogService.deleteBarang(_request, item.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Barang berhasil dihapus.'),
+          backgroundColor: Color(0xFF16A34A),
+        ),
+      );
+      await _refreshData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$e'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSearching = _searchQuery.isNotEmpty;
+
+    return RefreshIndicator(
+      onRefresh: _refreshData,
+      color: AppColors.primaryNavy,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Kolom kiri
-            Expanded(
-              flex: 55,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Judul besar
-                  const Text(
-                    'Butuh Barang?\nCari di Bakara!',
-                    style: TextStyle(
-                      color: AppColors.primaryNavy,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      height: 1.2,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Subjudul
-                  const Text(
-                    'Beli, pinjam, atau donasikan barang yang sudah tidak kamu gunakan kepada sesama mahasiswa UI.',
-                    style: TextStyle(
+            // Search Bar aktif dengan debounce
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.backgroundLight,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    const Icon(
+                      Icons.search_rounded,
                       color: AppColors.textSecondarySlate,
-                      fontSize: 13,
-                      height: 1.5,
+                      size: 20,
                     ),
-                  ),
-                  const SizedBox(height: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
+                        textInputAction: TextInputAction.search,
+                        decoration: const InputDecoration(
+                          hintText: 'Cari Jaket Lab, Kalkulator...',
+                          hintStyle: TextStyle(
+                            color: AppColors.textSecondarySlate,
+                            fontSize: 13,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ),
+                    if (_searchController.text.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: AppColors.textSecondarySlate,
+                        ),
+                        onPressed: _clearSearch,
+                      )
+                    else
+                      const SizedBox(width: 12),
+                  ],
+                ),
+              ),
+            ),
 
-                  // Tombol CTA kuning pill
-                  ElevatedButton(
-                    onPressed: () => onNavigateTo(1),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentYellow,
-                      foregroundColor: AppColors.primaryNavy,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 22,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      textStyle: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
+            // Hero Section rapi (disembunyikan saat sedang mengetik pencarian)
+            if (!isSearching) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                child: _HeroCard(onExplore: () => widget.onNavigateTo(1)),
+              ),
+            ],
+
+            // Header section daftar barang
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isSearching
+                        ? 'Hasil Pencarian "$_searchQuery"'
+                        : 'Baru di Bakara',
+                    style: const TextStyle(
+                      color: AppColors.primaryNavy,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (!isSearching)
+                    TextButton(
+                      onPressed: () => widget.onNavigateTo(1),
+                      child: const Text(
+                        'Lihat Semua →',
+                        style: TextStyle(
+                          color: AppColors.primaryNavy,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                    child: const Text('Jelajahi Katalog →'),
-                  ),
                 ],
               ),
             ),
 
-            const SizedBox(width: 12),
+            // Daftar barang (hasil search atau preview 6 barang terbaru)
+            FutureBuilder<List<Barang>>(
+              future: _futureBarang,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primaryNavy,
+                      ),
+                    ),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Text(
+                            '${snapshot.error}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.textSecondarySlate,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _refreshData,
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
 
-            // Kolom kanan: gambar hero dari assets
-            Expanded(
-              flex: 45,
-              child: _HeroImage(),
+                final allItems = snapshot.data ?? const <Barang>[];
+                final items = isSearching
+                    ? allItems
+                    : allItems.take(6).toList();
+
+                if (items.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 36,
+                    ),
+                    child: Center(
+                      child: Text(
+                        isSearching
+                            ? 'Tidak ada barang yang cocok dengan "$_searchQuery".'
+                            : 'Belum ada barang di katalog.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.textSecondarySlate,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 24),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return BarangCard(
+                      barang: item,
+                      onTap: () {
+                        BarangDetailModal.show(
+                          context,
+                          barang: item,
+                          isLoggedIn: _request.loggedIn,
+                          onTandaiMinat: () => _handleTandaiMinat(item),
+                          onEdit: () => _openEdit(item),
+                          onDelete: () => _handleDelete(item),
+                          onGoToLogin: () => widget.onNavigateTo(4),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
 
-// ── Hero Image ────────────────────────────────────────────────────────────────
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.onExplore});
 
-/// Gambar hero kampus UI dengan badge kutipan di pojok kanan bawah.
-class _HeroImage extends StatelessWidget {
+  final VoidCallback onExplore;
+
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundWhite,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderLight),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadowColor,
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Gambar hero dari assets
-          Image.asset(
-            'assets/images/hero-illustration.webp',
-            height: 200,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.asset(
+              'assets/images/hero-illustration.webp',
+              height: 150,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                height: 140,
+                width: double.infinity,
+                color: AppColors.softCreamBadge,
+                child: const Icon(
+                  Icons.storefront_rounded,
+                  size: 48,
+                  color: AppColors.primaryNavy,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.softCreamBadge,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.accentYellow.withAlpha(80)),
+            ),
+            child: const Text(
+              'Platform Berbagi Barang Mahasiswa UI',
+              style: TextStyle(
+                color: AppColors.primaryNavy,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Butuh Barang? Cari di Bakara!',
+            style: TextStyle(
+              color: AppColors.primaryNavy,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Beli, pinjam, atau donasikan barang yang sudah tidak kamu gunakan kepada sesama mahasiswa UI.',
+            style: TextStyle(
+              color: AppColors.textSecondarySlate,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
             width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              // Fallback jika file belum tersedia
-              return Container(
-                height: 200,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8F4FD),
+            child: ElevatedButton(
+              onPressed: onExplore,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accentYellow,
+                foregroundColor: AppColors.primaryNavy,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                child: const Center(
-                  child: Icon(
-                    Icons.image_outlined,
-                    size: 48,
-                    color: AppColors.textSecondarySlate,
-                  ),
-                ),
-              );
-            },
+              ),
+              child: const Text(
+                'Jelajahi Katalog →',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
           ),
         ],
       ),
