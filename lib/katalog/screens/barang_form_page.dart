@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -23,6 +22,13 @@ class BarangFormPage extends StatefulWidget {
 class _BarangFormPageState extends State<BarangFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _picker = ImagePicker();
+
+  static const Set<String> _allowedExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  };
 
   late final TextEditingController _namaController;
   late final TextEditingController _deskripsiController;
@@ -68,12 +74,26 @@ class _BarangFormPageState extends State<BarangFormPage> {
     try {
       final picked = await _picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
         imageQuality: 85,
       );
       if (picked == null) return;
 
+      final ext = picked.name.split('.').last.toLowerCase();
+      if (!_allowedExtensions.contains(ext)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Format foto harus JPG, JPEG, PNG, atau WEBP.'),
+            backgroundColor: Color(0xFFDC2626),
+          ),
+        );
+        return;
+      }
+
       final bytes = await picked.readAsBytes();
-      const maxSize = 5 * 1024 * 1024; // Batas 5 MB 
+      const maxSize = 5 * 1024 * 1024; // 5 MB (sama dengan BarangForm Django)
       if (bytes.length > maxSize) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -225,7 +245,7 @@ class _BarangFormPageState extends State<BarangFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              //  Foto Barang 
+              // === Foto Barang ===
               GestureDetector(
                 onTap: _isSubmitting ? null : _pickImage,
                 child: Container(
@@ -251,16 +271,18 @@ class _BarangFormPageState extends State<BarangFormPage> {
                 onPressed: _isSubmitting ? null : _pickImage,
                 icon: const Icon(Icons.photo_library_outlined, size: 18),
                 label: Text(
-                  _selectedImageBytes != null || (_isEdit && widget.barang!.fotoUrl.isNotEmpty)
+                  _selectedImageBytes != null ||
+                          (_isEdit && widget.barang!.fotoUrl.isNotEmpty)
                       ? 'Ganti Foto Barang'
                       : 'Pilih Foto Barang (Wajib, maks. 5 MB)',
                 ),
               ),
               const SizedBox(height: 16),
 
-              //  Nama Barang 
+              // === Nama Barang ===
               TextFormField(
                 controller: _namaController,
+                maxLength: 120,
                 decoration: _inputDecoration(
                   'Nama Barang',
                   hint: 'Contoh: Kalkulator Casio FX-991EX',
@@ -269,12 +291,15 @@ class _BarangFormPageState extends State<BarangFormPage> {
                   if (value == null || value.trim().isEmpty) {
                     return 'Nama barang tidak boleh kosong.';
                   }
+                  if (value.trim().length > 120) {
+                    return 'Nama barang maksimal 120 karakter.';
+                  }
                   return null;
                 },
               ),
               const SizedBox(height: 14),
 
-              //  Kategori 
+              // === Kategori ===
               DropdownButtonFormField<String>(
                 initialValue: _kategori,
                 decoration: _inputDecoration('Kategori'),
@@ -294,7 +319,7 @@ class _BarangFormPageState extends State<BarangFormPage> {
               ),
               const SizedBox(height: 14),
 
-              //  Jenis Transaksi 
+              // === Jenis Transaksi ===
               DropdownButtonFormField<String>(
                 initialValue: _jenis,
                 decoration: _inputDecoration('Jenis Transaksi'),
@@ -319,11 +344,13 @@ class _BarangFormPageState extends State<BarangFormPage> {
               ),
               const SizedBox(height: 14),
 
-              //  Harga (hanya tampil jika jenis == jual) 
+              // === Harga (hanya tampil jika jenis == jual) ===
               if (_jenis == 'jual') ...[
                 TextFormField(
                   controller: _hargaController,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  maxLength: 10,
                   decoration: _inputDecoration(
                     'Harga (Rp)',
                     hint: 'Contoh: 150000',
@@ -334,13 +361,16 @@ class _BarangFormPageState extends State<BarangFormPage> {
                     if (parsed == null || parsed <= 0) {
                       return 'Barang yang dijual wajib mencantumkan harga lebih dari Rp 0.';
                     }
+                    if (parsed > 2147483647) {
+                      return 'Nominal harga terlalu besar.';
+                    }
                     return null;
                   },
                 ),
                 const SizedBox(height: 14),
               ],
 
-              //  Kondisi 
+              // === Kondisi ===
               DropdownButtonFormField<String>(
                 initialValue: _kondisi,
                 decoration: _inputDecoration('Kondisi Barang'),
@@ -360,17 +390,24 @@ class _BarangFormPageState extends State<BarangFormPage> {
               ),
               const SizedBox(height: 14),
 
-              //  Lokasi 
+              // === Lokasi ===
               TextFormField(
                 controller: _lokasiController,
+                maxLength: 100,
                 decoration: _inputDecoration(
                   'Lokasi Pengambilan (Opsional)',
                   hint: 'Contoh: Fasilkom UI, Asrama UI',
                 ),
+                validator: (value) {
+                  if (value != null && value.trim().length > 100) {
+                    return 'Lokasi maksimal 100 karakter.';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
-              //  Deskripsi 
+              // === Deskripsi ===
               TextFormField(
                 controller: _deskripsiController,
                 maxLines: 4,
@@ -381,7 +418,7 @@ class _BarangFormPageState extends State<BarangFormPage> {
               ),
               const SizedBox(height: 24),
 
-              //  Tombol Simpan 
+              // === Tombol Simpan ===
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.accentYellow,

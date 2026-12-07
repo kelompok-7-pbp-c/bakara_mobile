@@ -71,6 +71,14 @@ class _KatalogPageState extends State<KatalogPage> {
     super.dispose();
   }
 
+  String? get _currentUsername {
+    final user = _request.jsonData['user'];
+    if (user is Map) {
+      return user['username']?.toString();
+    }
+    return null;
+  }
+
   Future<List<Barang>> _loadData() {
     return KatalogService.fetchBarang(
       _request,
@@ -87,10 +95,15 @@ class _KatalogPageState extends State<KatalogPage> {
     setState(() {
       _futureBarang = future;
     });
-    await future;
+    try {
+      await future;
+    } catch (_) {
+      // Error UI sudah ditangani oleh FutureBuilder
+    }
   }
 
   void _onSearchChanged(String value) {
+    setState(() {});
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
@@ -98,6 +111,15 @@ class _KatalogPageState extends State<KatalogPage> {
         _searchQuery = value.trim();
         _futureBarang = _loadData();
       });
+    });
+  }
+
+  void _clearSearch() {
+    _debounceTimer?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _futureBarang = _loadData();
     });
   }
 
@@ -118,7 +140,8 @@ class _KatalogPageState extends State<KatalogPage> {
 
   Future<void> _openForm({Barang? barang}) async {
     if (!_request.loggedIn) {
-      _requireLoginNotice('Silakan masuk terlebih dahulu untuk mengunggah barang.');
+      _requireLoginNotice(
+          'Silakan masuk terlebih dahulu untuk mengunggah barang.');
       widget.onGoToLogin?.call();
       return;
     }
@@ -151,6 +174,7 @@ class _KatalogPageState extends State<KatalogPage> {
           backgroundColor: Color(0xFF16A34A),
         ),
       );
+      await _refreshData();
     } on KatalogApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -336,6 +360,7 @@ class _KatalogPageState extends State<KatalogPage> {
                             context,
                             barang: item,
                             isLoggedIn: _request.loggedIn,
+                            currentUsername: _currentUsername,
                             onTandaiMinat: () => _handleTandaiMinat(item),
                             onEdit: () => _openForm(barang: item),
                             onDelete: () => _handleDelete(item),
@@ -381,20 +406,14 @@ class _KatalogPageState extends State<KatalogPage> {
                   color: AppColors.textSecondarySlate,
                   size: 20,
                 ),
-                suffixIcon: _searchQuery.isNotEmpty
+                suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(
                           Icons.close_rounded,
                           size: 18,
                           color: AppColors.textSecondarySlate,
                         ),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {
-                            _searchQuery = '';
-                            _futureBarang = _loadData();
-                          });
-                        },
+                        onPressed: _clearSearch,
                       )
                     : null,
                 filled: true,
