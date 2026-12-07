@@ -237,9 +237,11 @@ class _TransaksiPageState extends State<TransaksiPage> {
                                 context,
                                 transaksi: item,
                                 onAksi: (aksi) => _handleAksiKonfirmasi(item, aksi),
+                                onRefresh: _refreshData,
                               );
                             },
                             onAksi: (aksi) => _handleAksiKonfirmasi(item, aksi),
+                            onRefresh: _refreshData,
                           );
                         },
                       );
