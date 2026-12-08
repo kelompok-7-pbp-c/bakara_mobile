@@ -26,6 +26,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   Profile? _profile;
   String? _error;
+  bool _visible = true;
+  bool _openingEdit = false;
 
   @override
   void initState() {
@@ -34,6 +36,26 @@ class _ProfilePageState extends State<ProfilePage> {
     final cached = context.read<BakaraRequest>().cachedProfile;
     if (cached != null) _profile = Profile.fromJson(cached);
     _load();
+  }
+
+  /// Tab Profile dibuka lagi: ambil data terbaru, mis. setelah diedit di web.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = Visibility.of(context);
+    if (visible && !_visible) _load();
+    _visible = visible;
+  }
+
+  /// Segarkan dulu supaya form tidak menimpa perubahan terbaru dari web.
+  Future<void> _edit() async {
+    if (_openingEdit) return;
+    setState(() => _openingEdit = true);
+    final request = context.read<BakaraRequest>();
+    await _load().timeout(const Duration(seconds: 3), onTimeout: () {});
+    if (!mounted) return;
+    setState(() => _openingEdit = false);
+    if (request.loggedIn) goTo(context, EditProfilePage(profile: _profile!));
   }
 
   Future<void> _load() async {
@@ -95,6 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     return AuthPage(
+      onRefresh: _load,
       messages: [...widget.messages, if (_error != null) FlashMessage.error(_error!)],
       children: [
         Center(
@@ -121,7 +144,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         BakaraButton(
           label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
-          onPressed: () => goTo(context, EditProfilePage(profile: p)),
+          onPressed: _openingEdit ? null : _edit,
         ),
         AuthSwitch(link: 'Nonaktifkan akun', onTap: () => _deactivate(p.username)),
         const InfoFooterLinks(),

@@ -90,6 +90,44 @@ void main() {
     expect(find.text('Tidak dapat terhubung ke server Bakara.'), findsOneWidget);
   });
 
+  testWidgets('Edit di web muncul saat tab dibuka lagi, ditarik, dan di form Edit', (tester) async {
+    _size(tester, 360, 800);
+    var name = 'Nama Satu';
+    final request = await _loggedIn((_) async => http.Response(
+        jsonEncode({'status': true, 'profile': {..._profile, 'full_name': name}}), 200));
+    final tab = ValueNotifier(1);
+    await tester.pumpWidget(_app(
+      request,
+      ValueListenableBuilder(
+        valueListenable: tab,
+        builder: (_, index, _) => IndexedStack(index: index, children: [
+          const SizedBox(),
+          Navigator(onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ProfilePage())),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Satu'), findsOneWidget);
+
+    name = 'Nama Dua';
+    tab.value = 0;
+    await tester.pumpAndSettle();
+    tab.value = 1;
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Dua'), findsOneWidget);
+
+    name = 'Nama Tiga';
+    await tester.fling(find.text('Profil Saya'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Tiga'), findsOneWidget);
+
+    name = 'Nama Empat';
+    await tester.ensureVisible(find.text('Edit Profil'));
+    await tester.tap(find.text('Edit Profil'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Nama Empat'), findsOneWidget);
+  });
+
   testWidgets('Daftar: error muncul setelah berhenti mengetik (debounce)', (tester) async {
     _size(tester, 360, 800);
     final request = await _loggedIn((_) async => http.Response('{}', 200));
