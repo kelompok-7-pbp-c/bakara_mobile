@@ -78,90 +78,104 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
     _futureNotifs = _loadNotifications();
   }
 
+  void _retryLoad() {
+    setState(() {
+      _futureNotifs = _loadNotifications();
+    });
+  }
+
   Future<List<_BakaraNotifItem>> _loadNotifications() async {
     if (!_request.loggedIn) return const [];
 
     final items = <_BakaraNotifItem>[];
+    Object? firstError;
 
-    try {
-      final results = await Future.wait([
-        TransaksiService.fetchTransaksi(_request).catchError((_) => <Transaksi>[]),
-        MinatService.fetch(_request, 'penjual').catchError((_) => <Minat>[]),
-      ]);
+    final results = await Future.wait([
+      TransaksiService.fetchTransaksi(_request).catchError((Object e) {
+        firstError ??= e;
+        return <Transaksi>[];
+      }),
+      MinatService.fetch(_request, 'penjual').catchError((Object e) {
+        firstError ??= e;
+        return <Minat>[];
+      }),
+    ]);
 
-      final transaksiList = results[0] as List<Transaksi>;
-      final peminatList = results[1] as List<Minat>;
+    if (firstError != null) {
+      throw firstError!;
+    }
+
+    final transaksiList = results[0] as List<Transaksi>;
+    final peminatList = results[1] as List<Minat>;
 
     for (final t in transaksiList) {
-        final ts = t.waktuUpdate ?? DateTime.fromMillisecondsSinceEpoch(0);
-        if (t.status == 'menunggu') {
-          items.add(
-            _BakaraNotifItem(
-              icon: Icons.hourglass_top_rounded,
-              color: const Color(0xFFD97706),
-              title: t.isPenjual
-                  ? 'Pengajuan Transaksi Baru'
-                  : 'Menunggu Konfirmasi Penjual',
-              subtitle: t.isPenjual
-                  ? '${t.barangNama} • ${t.partnerName} menunggu persetujuanmu'
-                  : '${t.barangNama} • Pengajuanmu sedang ditinjau ${t.partnerName}',
-              targetTab: 2,
-              timestamp: ts,
-            ),
-          );
-        } else if (t.status == 'disetujui') {
-          items.add(
-            _BakaraNotifItem(
-              icon: Icons.local_shipping_outlined,
-              color: const Color(0xFF2563EB),
-              title: t.isPenjual
-                  ? 'Transaksi Dalam Proses'
-                  : 'Pengajuan Disetujui Penjual!',
-              subtitle: t.isPenjual
-                  ? '${t.barangNama} • Segera atur serah terima dengan ${t.partnerName}'
-                  : '${t.barangNama} • Hubungi ${t.partnerName} untuk serah terima barang',
-              targetTab: 2,
-              timestamp: ts,
-            ),
-          );
-        } else if (t.status == 'selesai' && !t.isPenjual && !t.sudahDiulas) {
-          items.add(
-            _BakaraNotifItem(
-              icon: Icons.star_rounded,
-              color: const Color(0xFFD97706),
-              title: 'Transaksi Selesai — Yuk Beri Ulasan!',
-              subtitle:
-                  '${t.barangNama} • Bagikan pengalamanmu dengan ${t.partnerName}',
-              targetTab: 2,
-              timestamp: ts,
-              reviewTarget: t,
-            ),
-          );
-        }
-      }
-
-      for (final m in peminatList) {
-        if (m.barangStatus != 'tersedia' || m.transaksiStatus.isNotEmpty) {
-          continue;
-        }
-        final namaPeminat = m.namaKontak.isNotEmpty
-            ? m.namaKontak
-            : m.pembeliUsername;
+      final ts = t.waktuUpdate ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (t.status == 'menunggu') {
         items.add(
           _BakaraNotifItem(
-            icon: Icons.favorite_rounded,
-            color: const Color(0xFF16A34A),
-            title: 'Peminat Barang: ${m.barangNama}',
-            subtitle: '$namaPeminat tertarik pada barangmu',
-            targetTab: 3,
-            timestamp: m.dibuatPada ?? DateTime.fromMillisecondsSinceEpoch(0),
+            icon: Icons.hourglass_top_rounded,
+            color: const Color(0xFFD97706),
+            title: t.isPenjual
+                ? 'Pengajuan Transaksi Baru'
+                : 'Menunggu Konfirmasi Penjual',
+            subtitle: t.isPenjual
+                ? '${t.barangNama} • ${t.partnerName} menunggu persetujuanmu'
+                : '${t.barangNama} • Pengajuanmu sedang ditinjau ${t.partnerName}',
+            targetTab: 2,
+            timestamp: ts,
+          ),
+        );
+      } else if (t.status == 'disetujui') {
+        items.add(
+          _BakaraNotifItem(
+            icon: Icons.local_shipping_outlined,
+            color: const Color(0xFF2563EB),
+            title: t.isPenjual
+                ? 'Transaksi Dalam Proses'
+                : 'Pengajuan Disetujui Penjual!',
+            subtitle: t.isPenjual
+                ? '${t.barangNama} • Segera atur serah terima dengan ${t.partnerName}'
+                : '${t.barangNama} • Hubungi ${t.partnerName} untuk serah terima barang',
+            targetTab: 2,
+            timestamp: ts,
+          ),
+        );
+      } else if (t.status == 'selesai' && !t.isPenjual && !t.sudahDiulas) {
+        items.add(
+          _BakaraNotifItem(
+            icon: Icons.star_rounded,
+            color: const Color(0xFFD97706),
+            title: 'Transaksi Selesai — Yuk Beri Ulasan!',
+            subtitle:
+                '${t.barangNama} • Bagikan pengalamanmu dengan ${t.partnerName}',
+            targetTab: 2,
+            timestamp: ts,
+            reviewTarget: t,
           ),
         );
       }
+    }
 
-      items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    } catch (_) {}
+    for (final m in peminatList) {
+      if (m.barangStatus != 'tersedia' || m.transaksiStatus.isNotEmpty) {
+        continue;
+      }
+      final namaPeminat = m.namaKontak.isNotEmpty
+          ? m.namaKontak
+          : m.pembeliUsername;
+      items.add(
+        _BakaraNotifItem(
+          icon: Icons.favorite_rounded,
+          color: const Color(0xFF16A34A),
+          title: 'Peminat Barang: ${m.barangNama}',
+          subtitle: '$namaPeminat tertarik pada barangmu',
+          targetTab: 3,
+          timestamp: m.dibuatPada ?? DateTime.fromMillisecondsSinceEpoch(0),
+        ),
+      );
+    }
 
+    items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return items;
   }
 
@@ -214,6 +228,49 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
                         child: Center(
                           child: CircularProgressIndicator(
                             color: AppColors.primaryNavy,
+                          ),
+                        ),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.wifi_off_rounded,
+                                size: 40,
+                                color: AppColors.textSecondarySlate,
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Gagal memuat notifikasi.\nPeriksa koneksi internetmu lalu coba lagi.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.textSecondarySlate,
+                                  fontSize: 13,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.accentYellow,
+                                  foregroundColor: AppColors.primaryNavy,
+                                ),
+                                onPressed: _retryLoad,
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text(
+                                  'Coba Lagi',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );

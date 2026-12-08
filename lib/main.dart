@@ -31,8 +31,11 @@ Future<void> main() async {
     ),
   );
   final request = BakaraRequest();
-  // Cek sesi tersimpan ke server, supaya tetap login setelah app/browser dibuka ulang.
-  await request.restoreSession();
+  // Cek sesi tersimpan ke server dengan batas waktu agar startup tidak macet saat offline.
+  await request.restoreSession().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => request.loggedIn,
+      );
   runApp(BakaraApp(request: request));
 }
 
@@ -112,7 +115,9 @@ class BakaraApp extends StatelessWidget {
 
 /// Shell utama aplikasi — mengelola bottom navigation & drawer state.
 class BakaraShell extends StatefulWidget {
-  const BakaraShell({super.key});
+  const BakaraShell({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
 
   /// Mengambil callback pindah tab milik BakaraShell dari widget turunan
   /// (termasuk yang berada di dalam nested Navigator tab Profile).
@@ -131,7 +136,9 @@ class _BakaraShellState extends State<BakaraShell> {
   static const _minatTab = 3;
   static const _profileTab = 4;
 
-  int _currentIndex = 0;
+  late int _currentIndex = widget.initialIndex.clamp(0, 4);
+  bool _loggingOut = false;
+
   final _profileNavigator = GlobalKey<NavigatorState>();
   final ValueNotifier<int> _homeRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _katalogRefresh = ValueNotifier<int>(0);
@@ -147,10 +154,14 @@ class _BakaraShellState extends State<BakaraShell> {
     _request.session.addListener(_onSessionChanged);
   }
 
-  /// Sesi berakhir dari tab mana pun: tab Profile kembali ke halaman Masuk.
+  /// Sesi berakhir dari tab mana pun: reset navigator Profile ke halaman Masuk.
   void _onSessionChanged() {
-    final navContext = _profileNavigator.currentContext;
-    if (!_request.loggedIn && navContext != null) goTo(navContext, const LoginPage());
+    if (!_request.loggedIn) {
+      _profileNavigator.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (_) => false,
+      );
+    }
   }
 
   @override
@@ -185,13 +196,19 @@ class _BakaraShellState extends State<BakaraShell> {
     setState(() => _currentIndex = index);
   }
 
-  // Tombol Masuk/Keluar di drawer. Belum login → buka tab Profile (halaman Masuk).
-  // Sudah login → logout sungguhan ke server lalu tampilkan Masuk.
+  // Tombol Masuk/Keluar di drawer. Belum login -> buka tab Profile (halaman Masuk).
+  // Sudah login -> logout sungguhan ke server lalu tampilkan Masuk.
   Future<void> _onAuthChanged() async {
+    if (_loggingOut) return;
     final request = context.read<BakaraRequest>();
     final navContext = _profileNavigator.currentContext;
     if (request.session.value && navContext != null) {
-      await logoutAndGoToLogin(navContext);
+      _loggingOut = true;
+      try {
+        await logoutAndGoToLogin(navContext);
+      } finally {
+        _loggingOut = false;
+      }
     }
     if (mounted) setState(() => _currentIndex = _profileTab);
   }

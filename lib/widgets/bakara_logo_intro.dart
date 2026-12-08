@@ -229,4 +229,4 @@ class _BakaraLogoSplashState extends State<BakaraLogoSplash>
 
 /// Tinggi ikon saat logo tampil besar di tengah layar.
 double introIconHeight(double screenWidth) =>
-    math.min(76.0, (screenWidth - 72) / (0.774 + 0.245 + 2.216));
+    math.max(0.0, math.min(76.0, (screenWidth - 72) / (0.774 + 0.245 + 2.216)));
