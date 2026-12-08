@@ -105,7 +105,10 @@ Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam pro
 - **Keterbatasan AI:** Beberapa masalah interaksi UI (seperti navigasi tombol kembali pada *nested navigator* tab Profil dan penyesuaian tampilan perangkat nyata) baru ditemukan melalui pengujian manual pada emulator dan perangkat Android.
 
 ### Darrel Rifathir Arwa — Modul Katalog
-- *(Akan dilengkapi oleh anggota terkait.)*
+- **Alat yang Digunakan:** Gemini, Google Antigravity
+- **Bagian yang Dibantu AI:** Perancangan *plan* pengembangan Modul Katalog (pencarian, filter, formulir unggah/edit barang *multipart*, serta integrasi API), penyusunan *bug fixing plan* dari hasil audit aplikasi Bakara (Web dan Mobile), serta migrasi *re-seeding* data katalog di PWS.
+- **Strategi *Prompt*:** Menyertakan konteks berkas terkait, meminta penyusunan rencana perbaikan (*plan*) serta analisis akar masalah terlebih dahulu sebelum mengintegrasikan perubahan secara selektif, lalu memverifikasi hasilnya melalui `flutter analyze`, `flutter test`, dan pengujian langsung ke server PWS.
+- **Keterbatasan AI:** Beberapa saran perbaikan terkadang belum sinkron dengan perubahan terbaru dari *branch* anggota tim lain (seperti *import* navigasi yang terlewat atau penyesuaian properti `BakaraRequest`) serta sempat mengasumsikan penggunaan `Procfile` untuk *seeding* PWS padahal proyek mengandalkan migrasi Django. Penyesuaian akhir dan validasi tetap dilakukan secara manual melalui pengujian lokal dan PWS.
 
 ### Kesya Clara Dania — Modul Autentikasi & Profil
 - **Alat yang Digunakan:** Claude (Claude Code)
