@@ -10,7 +10,6 @@ import '../../widgets/bakara_widgets.dart';
 import 'edit_profile_page.dart';
 import '../../auth/screens/login_page.dart';
 import '../../auth/auth_navigation.dart';
-import '../../review/screens/my_reviews_page.dart';
 
 import '../../info/widgets/info_footer_links.dart';
 
@@ -151,15 +150,6 @@ class _ProfilePageState extends State<ProfilePage> {
         BakaraButton(
           label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
           onPressed: _openingEdit ? null : _edit,
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => goTo(context, const MyReviewsPage()),
-            icon: const Icon(Icons.star_outline_rounded, size: 18),
-            label: const Text('Rating & Ulasan'),
-          ),
         ),
         AuthSwitch(link: 'Nonaktifkan akun', onTap: () => _deactivate(p.username)),
         const InfoFooterLinks(),
