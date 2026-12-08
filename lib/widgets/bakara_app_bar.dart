@@ -105,7 +105,7 @@ class _BakaraAppBarState extends State<BakaraAppBar>
           )
           .length;
       final activeMinat = peminatList
-          .where((m) => m.barangStatus != 'selesai')
+          .where((m) => m.barangStatus == 'tersedia' && m.transaksiStatus.isEmpty)
           .length;
       final total = activeTrx + activeMinat;
 

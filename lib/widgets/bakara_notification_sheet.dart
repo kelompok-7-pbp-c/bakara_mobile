@@ -126,7 +126,9 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
       }
 
       for (final m in peminatList) {
-        if (m.barangStatus == 'selesai') continue;
+        if (m.barangStatus != 'tersedia' || m.transaksiStatus.isNotEmpty) {
+          continue;
+        }
         final namaPeminat = m.namaKontak.isNotEmpty
             ? m.namaKontak
             : m.pembeliUsername;
