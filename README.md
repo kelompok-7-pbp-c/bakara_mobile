@@ -89,7 +89,16 @@ Karena situs web Bakara (PTS) dan aplikasi Bakara Mobile mengakses *endpoint* da
 ## 7. Tautan Desain Figma
 https://www.figma.com/design/pU7PzvdlefcBJJkBS5NqQB/BAKARA?node-id=192-157&p=ft=03hpNDBV1vd8m9Sf-0
 
-## 8. AI Disclosure
+## 8. Tautan Rilis Aplikasi (Android APK)
+* **Halaman Rilis Terbaru (GitHub Releases):** https://github.com/kelompok-7-pbp-c/bakara_mobile/releases/latest
+* **Unduh Langsung APK (`v1.0.0`):** https://github.com/kelompok-7-pbp-c/bakara_mobile/releases/download/v1.0.0/bakara-mobile-v1.0.0.apk
+* **Server Backend (PWS):** https://darrel-rifathir-bakara.pws.cs.ui.ac.id
+
+### Cara Instalasi
+1. **Di Perangkat Android:** Unduh file `bakara-mobile-v1.0.0.apk` melalui tautan di atas, buka file APK (aktifkan izin *Install unknown apps* jika diminta), lalu ketuk **Install**.
+2. **Di Emulator Android Studio:** Jalankan emulator Android, lalu *drag & drop* file `bakara-mobile-v1.0.0.apk` ke layar emulator (atau jalankan `adb install -r bakara-mobile-v1.0.0.apk`).
+
+## 9. AI Disclosure
 Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam proses perancangan, pengembangan, dan pengujian aplikasi Bakara versi mobile.
 
 --- 
