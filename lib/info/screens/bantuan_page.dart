@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../katalog/screens/barang_form_page.dart';
+import '../../review/screens/my_reviews_page.dart';
 import '../../services/bakara_request.dart';
 import '../widgets/info_page_layout.dart';
 
@@ -243,6 +244,14 @@ class _BantuanPageState extends State<BantuanPage> {
                   icon: Icons.receipt_long_outlined,
                   onTap: () =>
                       navigateToBakaraTab(context, widget.onNavigateToTab, 2),
+                ),
+                InfoActionLink(
+                  label: 'Buka Rating & Ulasan',
+                  icon: Icons.star_outline_rounded,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyReviewsPage()),
+                  ),
                 ),
               ],
             ),
