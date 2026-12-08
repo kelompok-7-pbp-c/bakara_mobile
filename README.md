@@ -66,10 +66,11 @@ Dapat melakukan:
 ## 6. Alur Pengintegrasian Data (Mobile & Web Service PWS)
 Aplikasi **Bakara Mobile** terintegrasi secara *real-time* dengan aplikasi web **Bakara** dari Proyek Tengah Semester (PTS) yang di-deploy pada Pacil Web Service (PWS) menggunakan arsitektur *Client-Server* berbasis **Django REST Framework (DRF)** dan pertukaran data berformat **JSON**.
 
-### 1. Arsitektur & Manajemen Sesi Autentikasi (`pbp_django_auth`)
-1. Aplikasi Flutter memanfaatkan pustaka `pbp_django_auth` (`CookieRequest`) yang dikelola melalui `Provider` untuk menjaga status autentikasi pengguna di seluruh halaman aplikasi.
-2. Ketika pengguna melakukan **Login** atau **Register** pada aplikasi mobile, `CookieRequest` mengirimkan kredensial melalui metode `HTTP POST` ke *endpoint* autentikasi pada server Django di PWS.
-3. Server Django memverifikasi kredensial tersebut dan mengembalikan *session cookie* (`sessionid` dan `csrftoken`) yang disimpan secara lokal oleh `CookieRequest` untuk menyertai setiap permintaan HTTP berikutnya yang membutuhkan otorisasi.
+### 1. Arsitektur & Autentikasi Token
+1. `BakaraRequest` (turunan `CookieRequest` dari `pbp_django_auth`) didaftarkan lewat `Provider`, sehingga semua modul memakai status login yang sama.
+2. **Login** mengirim kredensial ke `POST /api/v1/auth/token/`. Login **SSO UI** membuka halaman SSO di browser, lalu menukar kode sekali pakai dengan token (PKCE).
+3. Token disimpan di perangkat dan dikirim sebagai header `Authorization: Token <token>`. Saat keluar, token dicabut di server dan cache akun dihapus dari perangkat.
+4. Build release (`flutter build apk --release`) otomatis memakai server PWS; build debug memakai Django lokal.
 
 ### 2. Alur Pengambilan Data (*Read* / `HTTP GET`)
 1. **Permintaan dari Flutter:** Halaman pada aplikasi mobile (seperti daftar produk pada modul katalog, detail produk, ulasan, maupun riwayat transaksi) memicu permintaan `HTTP GET` ke *endpoint* API Django REST Framework pada server PWS menggunakan `request.get()`.
@@ -78,7 +79,7 @@ Aplikasi **Bakara Mobile** terintegrasi secara *real-time* dengan aplikasi web *
 
 ### 3. Alur Pengiriman & Perubahan Data (*Create, Update, Delete* / `HTTP POST`)
 1. **Input Pengguna:** Pengguna mengisi formulir pada aplikasi Flutter (misalnya menambah/mengedit produk, memberikan ulasan, atau melakukan aksi transaksi).
-2. **Pengiriman Payload:** Data masukan dikemas ke dalam format JSON dan dikirimkan ke *endpoint* DRF tujuan melalui `request.postJson()` beserta *cookie* sesi aktif untuk validasi hak akses (*permission*) dan keamanan CSRF.
+2. **Pengiriman Payload:** Data masukan dikemas ke dalam format JSON dan dikirimkan ke *endpoint* DRF tujuan melalui `request.postJson()` beserta token pengguna untuk validasi hak akses (*permission*).
 3. **Validasi & Penyimpanan di Server:** Django REST Framework memvalidasi struktur dan tipe data melalui *Serializer*. Jika valid, data disimpan atau diperbarui di basis data PWS, lalu server mengirimkan respons status HTTP (seperti `200 OK` atau `201 Created`) beserta pesan konfirmasi JSON.
 4. **Pembaruan State Aplikasi:** Setelah menerima respons sukses dari server, aplikasi Flutter memperbarui *state* tampilan sehingga data terbaru langsung terlihat oleh pengguna.
 
@@ -100,6 +101,10 @@ Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam pro
 
 
 ### Kesya Clara Dania — Modul Autentikasi & Profil
+* **Tools yang Digunakan:** Claude (Claude Code)
+* **Bagian yang Dibantu AI:** Penulisan kode halaman Masuk (versi awal dan logika login), Daftar, Profil, dan Edit Profil; `BakaraRequest` (token dan SSO UI); endpoint mobile di Django; pengujian otomatis; serta pemeriksaan celah keamanan modul.
+* **Strategi Prompt:** Meminta tampilan dan pesan mengikuti versi web, lalu meneruskan hasil uji coba tim dan rubrik sebagai bahan perbaikan.
+* **Keterbatasan AI:** Rancangan awal memakai cookie dan CSRF lalu diganti token setelah uji coba tim. Kode SSO versi awal bergantung pada `SECRET_KEY` yang ada di repositori publik sehingga bisa dipalsukan; sekarang memakai kode acak yang disimpan di database.
 
 
 ### Faatir Wibowo Rachmad — Modul Minat

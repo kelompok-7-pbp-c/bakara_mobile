@@ -18,6 +18,13 @@ class ApiErrors {
 
   List<String> of(String field) => fields[field] ?? const [];
 
+  /// Salinan dengan error satu field diganti ([message] null = valid).
+  ApiErrors withField(String field, String? message) => ApiErrors({
+        for (final e in fields.entries)
+          if (e.key != field) e.key: e.value,
+        if (message != null) field: [message],
+      }, general);
+
   factory ApiErrors.fromResponse(dynamic response, {String fallback = 'Terjadi kesalahan.'}) {
     final fields = <String, List<String>>{};
     final general = <String>[];
@@ -54,6 +61,10 @@ class _EmptyApiErrors implements ApiErrors {
 
   @override
   List<String> of(String field) => const [];
+
+  @override
+  ApiErrors withField(String field, String? message) =>
+      ApiErrors({if (message != null) field: [message]}, const []);
 }
 
 /// Satu kalimat dari respons gagal (untuk SnackBar).

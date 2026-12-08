@@ -12,7 +12,20 @@ import 'screens/login_page.dart';
 /// jadi bottom nav, drawer, dan app bar aplikasi tetap terlihat.
 void goTo(BuildContext context, Widget page) {
   Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => page),
+    PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (_, _, _) => page,
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
     (_) => false,
   );
 }

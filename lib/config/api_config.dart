@@ -4,13 +4,19 @@ import 'package:flutter/foundation.dart';
 ///
 /// Base URL bisa diganti tanpa ubah kode:
 ///   flutter run --dart-define=BAKARA_BASE_URL=https://darrel-rifathir-bakara.pws.cs.ui.ac.id
+///
+/// Build release (`flutter build apk`) otomatis memakai server PWS, karena
+/// 10.0.2.2 hanya ada di emulator dan tidak bisa dibuka dari HP sungguhan.
 class ApiConfig {
   ApiConfig._();
 
   static const String _override = String.fromEnvironment('BAKARA_BASE_URL');
 
+  static const String production = 'https://darrel-rifathir-bakara.pws.cs.ui.ac.id';
+
   static String get baseUrl {
     if (_override.isNotEmpty) return _override;
+    if (kReleaseMode) return production;
     if (kIsWeb) return 'http://localhost:8000';
     // Emulator Android mengakses komputer host lewat 10.0.2.2.
     if (defaultTargetPlatform == TargetPlatform.android) {

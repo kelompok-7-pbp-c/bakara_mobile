@@ -10,6 +10,8 @@ import '../../services/bakara_request.dart';
 import '../../core/theme/bakara_theme.dart';
 import '../../widgets/bakara_widgets.dart';
 import '../../auth/auth_navigation.dart';
+import '../../auth/screens/login_page.dart';
+import '../../auth/validators.dart';
 import 'profile_page.dart';
 
 /// Sama dengan templates/profil_edit.html (ProfileForm) di web. Dikirim
@@ -25,8 +27,7 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late final _fullName = TextEditingController(text: widget.profile.fullName);
-  late final _angkatan =
-      TextEditingController(text: widget.profile.angkatan?.toString() ?? '');
+  late final _angkatan = TextEditingController(text: widget.profile.angkatan?.toString() ?? '');
   late final _whatsapp = TextEditingController(text: widget.profile.whatsapp);
   late final _lineId = TextEditingController(text: widget.profile.lineId);
   late String? _faculty = widget.profile.faculty.isEmpty ? null : widget.profile.faculty;
@@ -42,8 +43,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
   static const _maxPhotoBytes = 2 * 1024 * 1024;
   static const _photoExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
+  final _debouncer = FieldDebouncer();
+  static const _fields = ['full_name', 'faculty', 'angkatan', 'whatsapp', 'line_id'];
+
+  String? _validate(String field) => switch (field) {
+    'full_name' => Validators.fullName(_fullName.text),
+    'faculty' => Validators.faculty(_faculty),
+    'angkatan' => Validators.angkatan(_angkatan.text),
+    'whatsapp' => Validators.whatsapp(_whatsapp.text),
+    _ => Validators.lineId(_lineId.text),
+  };
+
+  /// Cek field setelah pengguna berhenti mengetik.
+  void _onChanged(String field) => _debouncer.run(field, () {
+    if (mounted) setState(() => _errors = _errors.withField(field, _validate(field)));
+  });
+
   @override
   void dispose() {
+    _debouncer.cancel();
     for (final c in [_fullName, _angkatan, _whatsapp, _lineId]) {
       c.dispose();
     }
@@ -71,8 +89,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       _photoErrors = !_photoExtensions.contains(ext)
           ? const ['Foto harus berformat JPG, PNG, atau WEBP.']
           : bytes.length > _maxPhotoBytes
-              ? const ['Ukuran foto maksimal 2 MB.']
-              : const [];
+          ? const ['Ukuran foto maksimal 2 MB.']
+          : const [];
       if (_photoErrors.isEmpty) {
         _photoBytes = bytes;
         _photoName = file!.name;
@@ -81,12 +99,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    _debouncer.cancel();
+    final invalid = {for (final f in _fields) f: ?_validate(f)};
+    if (invalid.isNotEmpty) {
+      setState(
+        () => _errors = ApiErrors({
+          for (final e in invalid.entries) e.key: [e.value],
+        }, const []),
+      );
+      return;
+    }
+    final request = context.read<BakaraRequest>();
     setState(() {
       _saving = true;
       _errors = ApiErrors.empty;
     });
     try {
-      final response = await context.read<BakaraRequest>().sendMultipart(
+      final response = await request.sendMultipart(
         'PATCH',
         ApiConfig.profile,
         fields: {
@@ -99,7 +129,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
         files: {if (_photoBytes != null) 'photo': (_photoName!, _photoBytes!)},
       );
       if (!mounted) return;
+      if (!request.loggedIn) {
+        goTo(context, const LoginPage());
+        return;
+      }
       if (response is Map && response['status'] == true) {
+        request.saveProfile(Map<String, dynamic>.from(response['profile'] as Map));
         goTo(context, ProfilePage(messages: [FlashMessage.success(response['message'])]));
         return;
       }
@@ -117,89 +152,117 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     return AuthPage(
+      wide: true,
       children: [
         const AuthTitle('Edit Profil', 'Lengkapi data diri kamu.'),
         for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
-        FormGroup(
-          label: 'Foto profil',
-          help: const ['Format JPG, PNG, atau WEBP. Maksimal 2 MB.'],
-          errors: [..._photoErrors, ..._errors.of('photo')],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (p.photo != null || _photoBytes != null) ...[
-                _photoBytes != null
-                    ? ClipOval(
-                        child: Image.memory(_photoBytes!, width: 64, height: 64, fit: BoxFit.cover))
-                    : ProfileAvatar(username: p.username, photoUrl: p.photo, size: 64),
-                const SizedBox(height: 4),
-                const Text('Pilih file baru hanya jika ingin mengganti foto.',
-                    style: TextStyle(fontSize: 12, color: BakaraColors.secondary)),
-                const SizedBox(height: 4),
-              ],
-              _FileInput(
-                fileName: _photoName,
-                onPressed: _saving ? null : _pickPhoto,
+        TwoColumns(
+          left: [
+            FormGroup(
+              label: 'Foto profil',
+              help: const ['Format JPG, PNG, atau WEBP. Maksimal 2 MB.'],
+              errors: [..._photoErrors, ..._errors.of('photo')],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (p.photo != null || _photoBytes != null) ...[
+                    _photoBytes != null
+                        ? ClipOval(
+                            child: Image.memory(
+                              _photoBytes!,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : ProfileAvatar(username: p.username, photoUrl: p.photo, size: 64),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Pilih file baru hanya jika ingin mengganti foto.',
+                      style: TextStyle(fontSize: 12, color: BakaraColors.secondary),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  _FileInput(fileName: _photoName, onPressed: _saving ? null : _pickPhoto),
+                ],
               ),
-            ],
-          ),
-        ),
-        FormGroup(
-          label: 'Nama lengkap',
-          errors: _errors.of('full_name'),
-          child: TextField(
-            controller: _fullName,
-            maxLength: 100,
-            decoration: const InputDecoration(counterText: ''),
-          ),
-        ),
-        FormGroup(
-          label: 'Fakultas',
-          errors: _errors.of('faculty'),
-          child: DropdownButtonFormField<String>(
-            initialValue: _faculty,
-            isExpanded: true,
-            hint: const Text('Pilih fakultas'),
-            style: const TextStyle(
-                fontFamily: BakaraFonts.body, fontSize: 15, color: BakaraColors.primary),
-            items: [
-              const DropdownMenuItem<String>(value: null, child: Text('Pilih fakultas')),
-              for (final e in Profile.faculties.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) => setState(() => _faculty = v),
-          ),
-        ),
-        FormGroup(
-          label: 'Angkatan',
-          errors: _errors.of('angkatan'),
-          child: TextField(
-            controller: _angkatan,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 4,
-            decoration: const InputDecoration(hintText: 'Contoh: 2023', counterText: ''),
-          ),
-        ),
-        FormGroup(
-          label: 'Nomor WhatsApp',
-          errors: _errors.of('whatsapp'),
-          child: TextField(
-            controller: _whatsapp,
-            keyboardType: TextInputType.phone,
-            maxLength: 20,
-            decoration: const InputDecoration(hintText: 'Contoh: 081234567890', counterText: ''),
-          ),
-        ),
-        FormGroup(
-          label: 'ID LINE',
-          errors: _errors.of('line_id'),
-          child: TextField(
-            controller: _lineId,
-            autocorrect: false,
-            maxLength: 20,
-            decoration: const InputDecoration(hintText: 'Contoh: kesya.clara', counterText: ''),
-          ),
+            ),
+            FormGroup(
+              label: 'Nama lengkap',
+              errors: _errors.of('full_name'),
+              child: TextField(
+                controller: _fullName,
+                onChanged: (_) => _onChanged('full_name'),
+                maxLength: 100,
+                decoration: const InputDecoration(counterText: ''),
+              ),
+            ),
+            FormGroup(
+              label: 'Fakultas',
+              errors: _errors.of('faculty'),
+              child: DropdownButtonFormField<String>(
+                initialValue: _faculty,
+                isExpanded: true,
+                hint: const Text('Pilih fakultas'),
+                style: const TextStyle(
+                  fontFamily: BakaraFonts.body,
+                  fontSize: 15,
+                  color: BakaraColors.primary,
+                ),
+                items: [
+                  const DropdownMenuItem<String>(value: null, child: Text('Pilih fakultas')),
+                  for (final e in Profile.faculties.entries)
+                    DropdownMenuItem(
+                      value: e.key,
+                      child: Text(e.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) => setState(() {
+                  _faculty = v;
+                  _errors = _errors.withField('faculty', _validate('faculty'));
+                }),
+              ),
+            ),
+          ],
+          right: [
+            FormGroup(
+              label: 'Angkatan',
+              errors: _errors.of('angkatan'),
+              child: TextField(
+                controller: _angkatan,
+                onChanged: (_) => _onChanged('angkatan'),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 4,
+                decoration: const InputDecoration(hintText: 'Contoh: 2023', counterText: ''),
+              ),
+            ),
+            FormGroup(
+              label: 'Nomor WhatsApp',
+              errors: _errors.of('whatsapp'),
+              child: TextField(
+                controller: _whatsapp,
+                onChanged: (_) => _onChanged('whatsapp'),
+                keyboardType: TextInputType.phone,
+                maxLength: 20,
+                decoration: const InputDecoration(
+                  hintText: 'Contoh: 081234567890',
+                  counterText: '',
+                ),
+              ),
+            ),
+            FormGroup(
+              label: 'ID LINE',
+              errors: _errors.of('line_id'),
+              child: TextField(
+                controller: _lineId,
+                onChanged: (_) => _onChanged('line_id'),
+                autocorrect: false,
+                maxLength: 20,
+                decoration: const InputDecoration(hintText: 'Contoh: kesya.clara', counterText: ''),
+              ),
+            ),
+          ],
         ),
         BakaraButton(label: 'Simpan', loading: _saving, onPressed: _save),
         AuthSwitch(link: 'Batal', onTap: () => goTo(context, const ProfilePage())),
@@ -225,24 +288,28 @@ class _FileInput extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: BakaraColors.border, width: 1.5),
       ),
-      child: Row(children: [
-        OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: BakaraColors.primary,
-            backgroundColor: BakaraColors.surface,
-            side: const BorderSide(color: BakaraColors.border),
-            visualDensity: VisualDensity.compact,
+      child: Row(
+        children: [
+          OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: BakaraColors.primary,
+              backgroundColor: BakaraColors.surface,
+              side: const BorderSide(color: BakaraColors.border),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('Pilih file'),
           ),
-          child: const Text('Pilih file'),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(fileName ?? 'Tidak ada file yang dipilih',
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              fileName ?? 'Tidak ada file yang dipilih',
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, color: BakaraColors.secondary)),
-        ),
-      ]),
+              style: const TextStyle(fontSize: 14, color: BakaraColors.secondary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
