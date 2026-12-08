@@ -65,21 +65,30 @@ class BakaraRequest extends CookieRequest {
     if (_prefs != null) return;
     _prefs = await SharedPreferences.getInstance();
     _setToken(_prefs!.getString(_tokenKey), save: false);
+    // Modul lain membaca jsonData['user'], jadi isi juga setelah app dibuka ulang.
+    final profile = loggedIn ? cachedProfile : null;
+    if (profile != null) saveProfile(profile);
   }
 
-  void _setToken(String? value, {bool save = true}) {
+  /// [session] diubah paling akhir supaya pendengarnya membaca data yang benar.
+  void _setToken(String? value, {bool save = true, Map<String, dynamic>? loginData}) {
+    final previous = token;
     token = (value == null || value.isEmpty) ? null : value;
     loggedIn = token != null;
     headers
       ..clear()
       ..addAll(authHeaders);
-    if (!loggedIn) {
+    if (!loggedIn || (save && token != previous)) {
       jsonData = {};
       for (final key in _prefs?.getKeys().toList() ?? const <String>[]) {
         if (key.startsWith(accountCachePrefix)) _prefs?.remove(key);
       }
     }
-    session.value = loggedIn;
+    if (loginData != null) {
+      jsonData = loginData;
+      final profile = loginData['profile'];
+      if (profile is Map) saveProfile(Map<String, dynamic>.from(profile));
+    }
     if (save) {
       if (token == null) {
         _prefs?.remove(_tokenKey);
@@ -87,6 +96,7 @@ class BakaraRequest extends CookieRequest {
         _prefs?.setString(_tokenKey, token!);
       }
     }
+    session.value = loggedIn;
   }
 
   /// Tandai sesi berakhir (mis. server menolak token / logout).
@@ -97,7 +107,7 @@ class BakaraRequest extends CookieRequest {
     await init();
     if (token == null) return false;
     try {
-      await fetchProfile().timeout(const Duration(seconds: 8));
+      await fetchProfile().timeout(const Duration(seconds: 3));
     } catch (_) {
       // Server tidak bisa dihubungi: tetap pakai token & profil tersimpan.
     }
@@ -119,7 +129,15 @@ class BakaraRequest extends CookieRequest {
   }
 
   void saveProfile(Map<String, dynamic> profile) {
-    jsonData = {...jsonData, 'profile': profile};
+    final user = jsonData['user'];
+    jsonData = {
+      ...jsonData,
+      'profile': profile,
+      'user': {
+        if (user is Map) ...user,
+        for (final key in const ['id', 'username', 'email']) key: profile[key],
+      },
+    };
     _prefs?.setString(_profileKey, jsonEncode(profile));
   }
 
@@ -128,12 +146,9 @@ class BakaraRequest extends CookieRequest {
   /// melempar [http.ClientException] tanpa mengeluarkan pengguna.
   Future<Map<String, dynamic>?> fetchProfile() async {
     await init();
-    final usedToken = token;
     final request = http.Request('GET', Uri.parse(_url(ApiConfig.profile)))
       ..headers.addAll(authHeaders);
     final (code, body) = await _exchange(request);
-    // Pengguna keluar atau ganti akun selagi menunggu: abaikan respons lama.
-    if (token != usedToken) return null;
     if (code == 401 || code == 403) {
       markLoggedOut();
       return null;
@@ -160,11 +175,7 @@ class BakaraRequest extends CookieRequest {
     await init();
     final response = await _send('POST', url, data, withToken: false);
     if (response is Map && response['status'] == true && response['token'] is String) {
-      _setToken(response['token'] as String);
-      jsonData = Map<String, dynamic>.from(response);
-      if (response['profile'] is Map) {
-        saveProfile(Map<String, dynamic>.from(response['profile'] as Map));
-      }
+      _setToken(response['token'] as String, loginData: Map<String, dynamic>.from(response));
     }
     return response;
   }
@@ -237,10 +248,12 @@ class BakaraRequest extends CookieRequest {
   @override
   Future<dynamic> logout(String url) async {
     await init();
+    final usedToken = token;
     try {
-      return await _send('POST', url, null);
+      return await _send('POST', url, null).timeout(const Duration(seconds: 5));
     } finally {
-      markLoggedOut();
+      // Ketukan ganda tidak boleh mengeluarkan akun yang baru masuk.
+      if (token == usedToken) markLoggedOut();
     }
   }
 
@@ -283,12 +296,33 @@ class BakaraRequest extends CookieRequest {
 
   Future<dynamic> _dispatch(http.BaseRequest request) async => (await _exchange(request)).$2;
 
+  /// Server Bakara membalas 403 (bukan 401) untuk token yang tidak berlaku,
+  /// jadi dibedakan dari 403 "bukan pemilik" lewat pesan DRF-nya.
+  static bool _isTokenRejected(int code, dynamic body) =>
+      code == 401 ||
+      (code == 403 &&
+          body is Map &&
+          const {'Invalid token.', 'User inactive or deleted.'}.contains(body['detail']));
+
   Future<(int, dynamic)> _exchange(http.BaseRequest request) async {
     final response =
         await _client.send(request).then(http.Response.fromStream).timeout(_timeout);
-    if (response.bodyBytes.isEmpty) return (response.statusCode, <String, dynamic>{});
+    final code = response.statusCode;
+    final sentAuth = request.headers['Authorization'];
+    if (sentAuth != null && sentAuth != authHeaders['Authorization']) {
+      // Pengguna keluar atau ganti akun selagi menunggu: data akun lama dibuang.
+      throw http.ClientException('Sesi sudah berganti.', request.url);
+    }
+    if (response.bodyBytes.isEmpty) {
+      // Map kosong berarti sukses (204) bagi modul lain, jadi error harus berisi.
+      return (code, <String, dynamic>{
+        if (code >= 400) ...{'status': false, 'message': 'Server mengembalikan error $code.'},
+      });
+    }
     try {
-      return (response.statusCode, jsonDecode(utf8.decode(response.bodyBytes)));
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (sentAuth != null && _isTokenRejected(code, body)) markLoggedOut();
+      return (code, body);
     } on FormatException {
       // Bukan JSON (mis. halaman error HTML 404/500 dari Django).
       return (response.statusCode, <String, dynamic>{

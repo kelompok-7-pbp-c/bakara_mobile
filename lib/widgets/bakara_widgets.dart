@@ -80,7 +80,7 @@ class ProfileAvatar extends StatelessWidget {
         color: BakaraColors.primary,
         border: goldBorder ? Border.all(color: BakaraColors.accentGold, width: 3) : null,
       ),
-      child: photoUrl == null
+      child: photoUrl == null || photoUrl!.isEmpty
           ? fallback
           : Image.network(photoUrl!,
               fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
@@ -97,7 +97,11 @@ class AuthPage extends StatelessWidget {
     this.messages = const [],
     this.wide = false,
     this.onRefresh,
+    this.onBack,
   });
+
+  /// Pengganti tombol Back Android, karena [goTo] tidak menyimpan riwayat.
+  final VoidCallback? onBack;
 
   /// Jika diisi, halaman bisa ditarik ke bawah untuk memuat ulang.
   final Future<void> Function()? onRefresh;
@@ -115,7 +119,7 @@ class AuthPage extends StatelessWidget {
         refresh == null ? child : RefreshIndicator(onRefresh: refresh, child: child);
     // Tema web Bakara (font Inter, input .form-group) hanya untuk halaman ini,
     // jadi tema global aplikasi milik modul lain tidak berubah.
-    return Theme(
+    final page = Theme(
       data: buildBakaraTheme(),
       child: Scaffold(
         body: SafeArea(
@@ -154,6 +158,14 @@ class AuthPage extends StatelessWidget {
           )),
         ),
       ),
+    );
+    if (onBack == null) return page;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack!();
+      },
+      child: page,
     );
   }
 }

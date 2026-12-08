@@ -32,7 +32,11 @@ class ApiErrors {
       final errors = response['errors'];
       if (errors is Map) {
         errors.forEach((key, value) {
-          final messages = (value is List ? value : [value]).map((e) => e.toString()).toList();
+          final messages = [
+            for (final e in value is List ? value : [value])
+              if (e != null && e.toString().isNotEmpty) e.toString(),
+          ];
+          if (messages.isEmpty) return;
           if (_nonFieldKeys.contains(key)) {
             general.addAll(messages);
           } else {

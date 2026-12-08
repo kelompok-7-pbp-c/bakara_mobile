@@ -30,7 +30,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final _angkatan = TextEditingController(text: widget.profile.angkatan?.toString() ?? '');
   late final _whatsapp = TextEditingController(text: widget.profile.whatsapp);
   late final _lineId = TextEditingController(text: widget.profile.lineId);
-  late String? _faculty = widget.profile.faculty.isEmpty ? null : widget.profile.faculty;
+  late String? _faculty = 
+      Profile.faculties.containsKey(widget.profile.faculty) ? widget.profile.faculty : null;
   ApiErrors _errors = ApiErrors.empty;
   bool _saving = false;
 
@@ -83,7 +84,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
     if (file == null || !mounted) return;
     final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : '';
-    final bytes = await file.readAsBytes();
+    final Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (_) {
+      if (mounted) setState(() => _photoErrors = const ['Foto tidak bisa dibaca. Pilih foto lain.']);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _photoErrors = !_photoExtensions.contains(ext)
@@ -135,7 +142,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }
       if (response is Map && response['status'] == true) {
         request.saveProfile(Map<String, dynamic>.from(response['profile'] as Map));
-        goTo(context, ProfilePage(messages: [FlashMessage.success(response['message'])]));
+        goTo(context, ProfilePage(messages: [FlashMessage.success('${response['message'] ?? 'Profil berhasil diperbarui.'}')]));
         return;
       }
       setState(() => _errors = ApiErrors.fromResponse(response));
@@ -148,11 +155,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
+  void _cancel() {
+    if (!_saving) goTo(context, const ProfilePage());
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
     return AuthPage(
       wide: true,
+      onBack: _cancel,
       children: [
         const AuthTitle('Edit Profil', 'Lengkapi data diri kamu.'),
         for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
@@ -173,6 +185,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               width: 64,
                               height: 64,
                               fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const SizedBox.square(dimension: 64),
                             ),
                           )
                         : ProfileAvatar(username: p.username, photoUrl: p.photo, size: 64),
@@ -265,7 +278,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ],
         ),
         BakaraButton(label: 'Simpan', loading: _saving, onPressed: _save),
-        AuthSwitch(link: 'Batal', onTap: () => goTo(context, const ProfilePage())),
+        AuthSwitch(link: 'Batal', onTap: _cancel),
       ],
     );
   }

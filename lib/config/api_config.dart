@@ -15,7 +15,7 @@ class ApiConfig {
   static const String production = 'https://darrel-rifathir-bakara.pws.cs.ui.ac.id';
 
   static String get baseUrl {
-    if (_override.isNotEmpty) return _override;
+    if (_override.isNotEmpty) return _override.replaceFirst(RegExp(r'/+$'), '');
     if (kReleaseMode) return production;
     if (kIsWeb) return 'http://localhost:8000';
     // Emulator Android mengakses komputer host lewat 10.0.2.2.

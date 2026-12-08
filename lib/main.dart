@@ -139,8 +139,23 @@ class _BakaraShellState extends State<BakaraShell> {
   final ValueNotifier<int> _minatRefresh = ValueNotifier<int>(0);
   final ValueNotifier<int> _notifRefresh = ValueNotifier<int>(0);
 
+  late final BakaraRequest _request = context.read<BakaraRequest>();
+
+  @override
+  void initState() {
+    super.initState();
+    _request.session.addListener(_onSessionChanged);
+  }
+
+  /// Sesi berakhir dari tab mana pun: tab Profile kembali ke halaman Masuk.
+  void _onSessionChanged() {
+    final navContext = _profileNavigator.currentContext;
+    if (!_request.loggedIn && navContext != null) goTo(navContext, const LoginPage());
+  }
+
   @override
   void dispose() {
+    _request.session.removeListener(_onSessionChanged);
     _homeRefresh.dispose();
     _katalogRefresh.dispose();
     _transaksiRefresh.dispose();
@@ -192,12 +207,16 @@ class _BakaraShellState extends State<BakaraShell> {
       onGoToTransaksi: () => _onTabTapped(_transaksiTab),
       refreshListenable: _minatRefresh,
     ),
-    Navigator(
-      key: _profileNavigator,
-      onGenerateRoute: (_) => MaterialPageRoute(
-        builder: (_) => context.read<BakaraRequest>().loggedIn
-            ? const ProfilePage()
-            : const LoginPage(),
+    NavigatorPopHandler(
+      enabled: _currentIndex == _profileTab,
+      onPopWithResult: (_) => _profileNavigator.currentState?.maybePop(),
+      child: Navigator(
+        key: _profileNavigator,
+        onGenerateRoute: (_) => MaterialPageRoute(
+          builder: (_) => context.read<BakaraRequest>().loggedIn
+              ? const ProfilePage()
+              : const LoginPage(),
+        ),
       ),
     ),
   ];

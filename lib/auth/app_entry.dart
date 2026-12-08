@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../services/bakara_request.dart';
 import '../widgets/bakara_logo_intro.dart';
+import 'auth_navigation.dart';
 import 'screens/login_page.dart';
 
 enum _EntryStage { splash, login, app }
@@ -30,6 +31,7 @@ class AppEntry extends StatefulWidget {
 
 class _AppEntryState extends State<AppEntry> {
   late final BakaraRequest _request = context.read<BakaraRequest>();
+  final _navigator = GlobalKey<NavigatorState>();
   late _EntryStage _stage = _request.loggedIn
       ? _EntryStage.splash
       : _EntryStage.login;
@@ -61,10 +63,17 @@ class _AppEntryState extends State<AppEntry> {
         key: const ValueKey('splash'),
         onFinished: _enterApp,
       ),
-      _EntryStage.login => Navigator(
+      _EntryStage.login => AuthEntryScope(
         key: const ValueKey('login'),
-        onGenerateRoute: (_) => MaterialPageRoute(
-          builder: (_) => LoginPage(animateIntro: true, onGuest: _enterApp),
+        onGuest: _enterApp,
+        child: NavigatorPopHandler(
+          onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+          child: Navigator(
+            key: _navigator,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => LoginPage(animateIntro: true, onGuest: _enterApp),
+            ),
+          ),
         ),
       ),
       _EntryStage.app => KeyedSubtree(

@@ -34,7 +34,11 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     // Tampilkan dulu profil tersimpan (juga saat offline), lalu segarkan.
     final cached = context.read<BakaraRequest>().cachedProfile;
-    if (cached != null) _profile = Profile.fromJson(cached);
+    try {
+      if (cached != null) _profile = Profile.fromJson(cached);
+    } catch (_) {
+      // Cache rusak atau dari versi lama: tunggu data server.
+    }
     _load();
   }
 
@@ -78,6 +82,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _deactivate(String username) async {
+    final navigator = Navigator.of(context);
     final message = await showDialog<String>(
       context: context,
       builder: (_) => _DeactivateDialog(
@@ -85,8 +90,8 @@ class _ProfilePageState extends State<ProfilePage> {
         request: context.read<BakaraRequest>(),
       ),
     );
-    if (message != null && mounted) {
-      goTo(context, LoginPage(messages: [FlashMessage.info(message)]));
+    if (message != null && navigator.mounted) {
+      goTo(navigator.context, LoginPage(messages: [FlashMessage.info(message)]));
     }
   }
 
@@ -237,7 +242,9 @@ class _DeactivateDialogState extends State<_DeactivateDialog> {
   @override
   Widget build(BuildContext context) {
     final ready = !_loading && _confirm.text.trim() == widget.username;
-    return AlertDialog(
+    return PopScope(
+      canPop: !_loading,
+      child: AlertDialog(
       scrollable: true,
       title: const Text('Nonaktifkan akun?'),
       content: Column(
@@ -267,6 +274,7 @@ class _DeactivateDialogState extends State<_DeactivateDialog> {
           child: Text(_loading ? 'Memproses…' : 'Nonaktifkan'),
         ),
       ],
+      ),
     );
   }
 }

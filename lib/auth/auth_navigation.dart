@@ -30,6 +30,20 @@ void goTo(BuildContext context, Widget page) {
   );
 }
 
+/// Menandai halaman auth yang tampil saat aplikasi dibuka (AppEntry), di luar
+/// tab Profile. Setelah login, AppEntry sendiri yang berpindah ke aplikasi.
+class AuthEntryScope extends InheritedWidget {
+  const AuthEntryScope({super.key, required this.onGuest, required super.child});
+
+  final VoidCallback onGuest;
+
+  static AuthEntryScope? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AuthEntryScope>();
+
+  @override
+  bool updateShouldNotify(AuthEntryScope oldWidget) => false;
+}
+
 /// Tombol "Keluar": sama seperti `logout_user` di web. [context] adalah
 /// context di dalam Navigator tab Profile.
 Future<void> logoutAndGoToLogin(BuildContext context) async {
@@ -38,7 +52,6 @@ Future<void> logoutAndGoToLogin(BuildContext context) async {
     await request.logout(ApiConfig.logout);
   } catch (_) {
     // Tetap keluar di sisi aplikasi walau server tidak bisa dihubungi.
-    request.markLoggedOut();
   }
   if (!context.mounted) return;
   goTo(context, const LoginPage(messages: [FlashMessage.info('Kamu telah keluar dari akun.')]));
