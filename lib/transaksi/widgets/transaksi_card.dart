@@ -12,6 +12,7 @@ class TransaksiCard extends StatelessWidget {
   final VoidCallback onTap;
   final Function(String aksi) onAksi;
   final VoidCallback? onRefresh;
+  final EdgeInsetsGeometry? margin;
 
   const TransaksiCard({
     super.key,
@@ -19,6 +20,7 @@ class TransaksiCard extends StatelessWidget {
     required this.onTap,
     required this.onAksi,
     this.onRefresh,
+    this.margin,
   });
 
   Color _getStatusColor(String status) {
@@ -56,9 +58,11 @@ class TransaksiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(transaksi.status);
     final statusBgColor = statusColor.withAlpha(30);
+    final cardMargin =
+        margin ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 8);
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    final cardWidget = Card(
+      margin: cardMargin,
       elevation: 1.5,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -369,6 +373,44 @@ class TransaksiCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    if (!transaksi.bisaDibatalkan) {
+      return cardWidget;
+    }
+
+    return Dismissible(
+      key: ValueKey('trx_dismiss_${transaksi.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: cardMargin,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDC2626),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerRight,
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cancel_outlined, color: Colors.white, size: 20),
+            SizedBox(width: 6),
+            Text(
+              'Batalkan',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) async {
+        onAksi('batalkan');
+        return false;
+      },
+      child: cardWidget,
     );
   }
 }

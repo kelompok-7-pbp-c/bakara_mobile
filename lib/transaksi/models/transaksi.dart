@@ -38,6 +38,7 @@ class Transaksi {
   final String statusDisplay;
   final String catatanPembeli;
   final String dibuatPadaDisplay;
+  final DateTime? waktuUpdate;
   final bool isPenjual;
   final String partnerRole;
   final String partnerName;
@@ -66,6 +67,7 @@ class Transaksi {
     required this.statusDisplay,
     required this.catatanPembeli,
     required this.dibuatPadaDisplay,
+    this.waktuUpdate,
     required this.isPenjual,
     required this.partnerRole,
     required this.partnerName,
@@ -95,6 +97,9 @@ class Transaksi {
         statusDisplay: json['status_display']?.toString() ?? 'Menunggu Persetujuan',
         catatanPembeli: json['catatan_pembeli']?.toString() ?? '',
         dibuatPadaDisplay: json['dibuat_pada_display']?.toString() ?? '',
+        waktuUpdate: DateTime.tryParse(
+          (json['diperbarui_pada'] ?? json['dibuat_pada'])?.toString() ?? '',
+        ),
         isPenjual: json['is_penjual'] == true,
         partnerRole: json['partner_role']?.toString() ?? 'Partner',
         partnerName: json['partner_name']?.toString() ?? 'Pengguna Bakara',
@@ -124,6 +129,7 @@ class Transaksi {
         'status_display': statusDisplay,
         'catatan_pembeli': catatanPembeli,
         'dibuat_pada_display': dibuatPadaDisplay,
+        'diperbarui_pada': waktuUpdate?.toIso8601String(),
         'is_penjual': isPenjual,
         'partner_role': partnerRole,
         'partner_name': partnerName,
@@ -135,4 +141,42 @@ class Transaksi {
         'bisa_diselesaikan': bisaDiselesaikan,
         'bisa_dibatalkan': bisaDibatalkan,
       };
+
+  Transaksi copyWith({
+    String? status,
+    String? statusDisplay,
+    bool? bisaDisetujui,
+    bool? bisaDitolak,
+    bool? bisaDiselesaikan,
+    bool? bisaDibatalkan,
+  }) =>
+      Transaksi(
+        id: id,
+        barangId: barangId,
+        barangNama: barangNama,
+        barangJenis: barangJenis,
+        barangJenisLabel: barangJenisLabel,
+        barangHargaDisplay: barangHargaDisplay,
+        barangLokasi: barangLokasi,
+        barangFotoUrl: barangFotoUrl,
+        pembeliId: pembeliId,
+        pembeliUsername: pembeliUsername,
+        penjualId: penjualId,
+        penjualUsername: penjualUsername,
+        status: status ?? this.status,
+        statusDisplay: statusDisplay ?? this.statusDisplay,
+        catatanPembeli: catatanPembeli,
+        dibuatPadaDisplay: dibuatPadaDisplay,
+        waktuUpdate: waktuUpdate,
+        isPenjual: isPenjual,
+        partnerRole: partnerRole,
+        partnerName: partnerName,
+        partnerWa: partnerWa,
+        partnerLine: partnerLine,
+        sudahDiulas: sudahDiulas,
+        bisaDisetujui: bisaDisetujui ?? this.bisaDisetujui,
+        bisaDitolak: bisaDitolak ?? this.bisaDitolak,
+        bisaDiselesaikan: bisaDiselesaikan ?? this.bisaDiselesaikan,
+        bisaDibatalkan: bisaDibatalkan ?? this.bisaDibatalkan,
+      );
 }

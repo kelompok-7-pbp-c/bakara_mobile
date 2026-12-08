@@ -11,6 +11,7 @@ import '../../services/api_errors.dart';
 import '../../services/bakara_request.dart';
 import '../../widgets/bakara_logo_intro.dart';
 import '../../widgets/bakara_widgets.dart';
+import '../../info/widgets/info_footer_links.dart';
 import '../auth_navigation.dart';
 import '../../profile/screens/profile_page.dart';
 import 'register_page.dart';
@@ -512,6 +513,7 @@ class _LoginPageState extends State<LoginPage>
                   ),
                 ),
               ],
+              _stagger(10, const InfoFooterLinks()),
             ],
           ),
         ),

@@ -175,4 +175,90 @@ void main() {
     expect(Profile.faculties.length, 17);
     expect(Profile.faculties['VOKASI'], 'Program Pendidikan Vokasi');
   });
+
+  testWidgets(
+    'Drawer: menampilkan menu Informasi tanpa overflow, buka Tentang Kami, dan CTA ke Katalog',
+    (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('INFORMASI'), findsOneWidget);
+      expect(find.text('Bantuan'), findsOneWidget);
+      expect(find.text('Tentang Kami'), findsOneWidget);
+      expect(find.text('Kebijakan Privasi'), findsOneWidget);
+
+      await _tap(tester, find.text('Tentang Kami'));
+
+      expect(find.text('Kenalan dengan Bakara'), findsOneWidget);
+      expect(find.text('1. Mengenal Bakara'), findsWidgets);
+
+      await _tap(tester, find.text('Jelajahi Katalog →'));
+
+      expect(find.text('Kenalan dengan Bakara'), findsNothing);
+      final stack = tester.widget<IndexedStack>(find.byType(IndexedStack));
+      expect(stack.index, 1);
+    },
+  );
+
+  testWidgets(
+    'Drawer: membuka halaman Kebijakan Privasi beserta konten utama',
+    (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Kebijakan Privasi'));
+
+      expect(find.text('Informasi Bakara'), findsOneWidget);
+      expect(find.textContaining('30 Oktober 2026'), findsOneWidget);
+      expect(find.text('1. Informasi yang kami gunakan'), findsWidgets);
+      expect(find.text('5. Keamanan dan penyimpanan sesi'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Drawer: membuka halaman Bantuan, expand FAQ, dan navigasi ke halaman Masuk',
+    (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Bantuan'));
+
+      expect(find.text('Pusat Bantuan Bakara'), findsOneWidget);
+      expect(
+        find.text(
+          'Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.',
+        ),
+        findsNothing,
+      );
+
+      await _tap(tester, find.text('Bagaimana cara masuk ke Bakara?'));
+      expect(
+        find.text(
+          'Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.',
+        ),
+        findsOneWidget,
+      );
+
+      await _tap(tester, find.text('Ke Halaman Masuk'));
+      expect(find.text('Pusat Bantuan Bakara'), findsNothing);
+      final stack = tester.widget<IndexedStack>(find.byType(IndexedStack));
+      expect(stack.index, 4);
+    },
+  );
 }
