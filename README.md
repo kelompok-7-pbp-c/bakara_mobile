@@ -98,7 +98,10 @@ https://www.figma.com/design/pU7PzvdlefcBJJkBS5NqQB/BAKARA?node-id=192-157&p=ft=
 1. **Di Perangkat Android:** Unduh file `bakara-mobile-v1.0.0.apk` melalui tautan di atas, buka file APK (aktifkan izin *Install unknown apps* jika diminta), lalu ketuk **Install**.
 2. **Di Emulator Android Studio:** Jalankan emulator Android, lalu *drag & drop* file `bakara-mobile-v1.0.0.apk` ke layar emulator (atau jalankan `adb install -r bakara-mobile-v1.0.0.apk`).
 
-## 9. AI Disclosure
+## 9. Tautan Video Promosi / Demo Aplikasi
+https://youtu.be/oDfFV8czapk?si=6X7WbvV6XCGJD5Ot
+
+## 10. AI Disclosure
 Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam proses perancangan, pengembangan, dan pengujian aplikasi Bakara versi mobile.
 
 --- 
