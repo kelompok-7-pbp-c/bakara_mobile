@@ -24,8 +24,8 @@ import '../config/api_config.dart';
 /// (mis. `ApiConfig.transaksi`) atau URL penuh.
 class BakaraRequest extends CookieRequest {
   BakaraRequest({String? baseUrl, http.Client? client})
-      : baseUrl = baseUrl ?? ApiConfig.baseUrl,
-        _client = client ?? http.Client();
+    : baseUrl = baseUrl ?? ApiConfig.baseUrl,
+      _client = client ?? http.Client();
 
   static const String _tokenKey = 'bakara_token';
   static const String _profileKey = 'bakara_cache_profile';
@@ -43,6 +43,9 @@ class BakaraRequest extends CookieRequest {
   /// Token DRF milik pengguna yang sedang login (null jika belum login).
   String? token;
 
+  /// HTTP status code dari respons terakhir.
+  int? lastStatusCode;
+
   /// Status login yang bisa didengarkan widget (drawer, shell, dsb.).
   /// Contoh: `ValueListenableBuilder(valueListenable: request.session, ...)`.
   final ValueNotifier<bool> session = ValueNotifier(false);
@@ -50,14 +53,15 @@ class BakaraRequest extends CookieRequest {
   /// Skema deep link aplikasi (sama dengan MOBILE_SSO_APP_SCHEME di Django
   /// dan intent-filter CallbackActivity di AndroidManifest.xml).
   static const String ssoCallbackScheme = 'bakara';
-  static const String ssoFailedMessage = 'Login SSO UI gagal. Silakan coba lagi.';
+  static const String ssoFailedMessage =
+      'Login SSO UI gagal. Silakan coba lagi.';
 
   /// Header untuk request terautentikasi, bisa juga dipakai langsung dengan
   /// package http: `http.get(uri, headers: request.authHeaders)`.
   Map<String, String> get authHeaders => {
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Token $token',
-      };
+    'Accept': 'application/json',
+    if (token != null) 'Authorization': 'Token $token',
+  };
 
   /// Muat token tersimpan (SharedPreferences).
   @override
@@ -71,7 +75,11 @@ class BakaraRequest extends CookieRequest {
   }
 
   /// [session] diubah paling akhir supaya pendengarnya membaca data yang benar.
-  void _setToken(String? value, {bool save = true, Map<String, dynamic>? loginData}) {
+  void _setToken(
+    String? value, {
+    bool save = true,
+    Map<String, dynamic>? loginData,
+  }) {
     final previous = token;
     token = (value == null || value.isEmpty) ? null : value;
     loggedIn = token != null;
@@ -163,7 +171,9 @@ class BakaraRequest extends CookieRequest {
 
   /// Nonaktifkan akun sendiri. [username] adalah konfirmasi yang diketik.
   Future<dynamic> deactivateAccount(String username) async {
-    final response = await _send('DELETE', ApiConfig.profile, {'confirm': username});
+    final response = await _send('DELETE', ApiConfig.profile, {
+      'confirm': username,
+    });
     if (response is Map && response['status'] == true) markLoggedOut();
     return response;
   }
@@ -174,8 +184,13 @@ class BakaraRequest extends CookieRequest {
   Future<dynamic> login(String url, dynamic data) async {
     await init();
     final response = await _send('POST', url, data, withToken: false);
-    if (response is Map && response['status'] == true && response['token'] is String) {
-      _setToken(response['token'] as String, loginData: Map<String, dynamic>.from(response));
+    if (response is Map &&
+        response['status'] == true &&
+        response['token'] is String) {
+      _setToken(
+        response['token'] as String,
+        loginData: Map<String, dynamic>.from(response),
+      );
     }
     return response;
   }
@@ -188,14 +203,18 @@ class BakaraRequest extends CookieRequest {
   Future<Map<String, dynamic>?> loginWithSso() async {
     // Tanpa `await` sebelum membuka halaman SSO agar tidak diblokir popup blocker.
     final verifier = _randomVerifier();
-    final challenge =
-        base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
-    final redirectUri =
-        kIsWeb ? '${Uri.base.origin}/auth.html' : '$ssoCallbackScheme://sso';
-    final url = Uri.parse(_url(ApiConfig.ssoLogin)).replace(queryParameters: {
-      'redirect_uri': redirectUri,
-      'code_challenge': challenge,
-    });
+    final challenge = base64Url
+        .encode(sha256.convert(ascii.encode(verifier)).bytes)
+        .replaceAll('=', '');
+    final redirectUri = kIsWeb
+        ? '${Uri.base.origin}/auth.html'
+        : '$ssoCallbackScheme://sso';
+    final url = Uri.parse(_url(ApiConfig.ssoLogin)).replace(
+      queryParameters: {
+        'redirect_uri': redirectUri,
+        'code_challenge': challenge,
+      },
+    );
 
     final String callback;
     try {
@@ -229,7 +248,8 @@ class BakaraRequest extends CookieRequest {
       pathOrUrl.startsWith('http') ? pathOrUrl : '$baseUrl$pathOrUrl';
 
   /// Token hanya boleh terkirim ke server Bakara, bukan ke URL luar.
-  Map<String, String> _headersFor(Uri uri) => uri.origin == Uri.parse(baseUrl).origin
+  Map<String, String> _headersFor(Uri uri) =>
+      uri.origin == Uri.parse(baseUrl).origin
       ? authHeaders
       : {'Accept': 'application/json'};
 
@@ -242,7 +262,8 @@ class BakaraRequest extends CookieRequest {
 
   /// Bisa diberi Map atau String JSON.
   @override
-  Future<dynamic> postJson(String url, dynamic data) => _send('POST', url, data);
+  Future<dynamic> postJson(String url, dynamic data) =>
+      _send('POST', url, data);
 
   /// Logout: token dicabut di server, lalu dihapus dari perangkat.
   @override
@@ -257,7 +278,8 @@ class BakaraRequest extends CookieRequest {
     }
   }
 
-  Future<dynamic> patchJson(String url, dynamic data) => _send('PATCH', url, data);
+  Future<dynamic> patchJson(String url, dynamic data) =>
+      _send('PATCH', url, data);
 
   Future<dynamic> putJson(String url, dynamic data) => _send('PUT', url, data);
 
@@ -276,17 +298,26 @@ class BakaraRequest extends CookieRequest {
     final request = http.MultipartRequest(method, uri)
       ..headers.addAll(_headersFor(uri))
       ..fields.addAll(fields);
-    files.forEach((field, file) => request.files
-        .add(http.MultipartFile.fromBytes(field, file.$2, filename: file.$1)));
+    files.forEach(
+      (field, file) => request.files.add(
+        http.MultipartFile.fromBytes(field, file.$2, filename: file.$1),
+      ),
+    );
     return _dispatch(request);
   }
 
-  Future<dynamic> _send(String method, String url, dynamic data,
-      {bool withToken = true}) async {
+  Future<dynamic> _send(
+    String method,
+    String url,
+    dynamic data, {
+    bool withToken = true,
+  }) async {
     await init();
     final uri = Uri.parse(_url(url));
     final request = http.Request(method, uri)
-      ..headers.addAll(withToken ? _headersFor(uri) : {'Accept': 'application/json'});
+      ..headers.addAll(
+        withToken ? _headersFor(uri) : {'Accept': 'application/json'},
+      );
     if (data != null) {
       request.headers['Content-Type'] = 'application/json; charset=UTF-8';
       request.body = data is String ? data : jsonEncode(data);
@@ -294,7 +325,8 @@ class BakaraRequest extends CookieRequest {
     return _dispatch(request);
   }
 
-  Future<dynamic> _dispatch(http.BaseRequest request) async => (await _exchange(request)).$2;
+  Future<dynamic> _dispatch(http.BaseRequest request) async =>
+      (await _exchange(request)).$2;
 
   /// Server Bakara membalas 403 (bukan 401) untuk token yang tidak berlaku,
   /// jadi dibedakan dari 403 "bukan pemilik" lewat pesan DRF-nya.
@@ -302,12 +334,18 @@ class BakaraRequest extends CookieRequest {
       code == 401 ||
       (code == 403 &&
           body is Map &&
-          const {'Invalid token.', 'User inactive or deleted.'}.contains(body['detail']));
+          const {
+            'Invalid token.',
+            'User inactive or deleted.',
+          }.contains(body['detail']));
 
   Future<(int, dynamic)> _exchange(http.BaseRequest request) async {
-    final response =
-        await _client.send(request).then(http.Response.fromStream).timeout(_timeout);
+    final response = await _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_timeout);
     final code = response.statusCode;
+    lastStatusCode = code;
     final sentAuth = request.headers['Authorization'];
     if (sentAuth != null && sentAuth != authHeaders['Authorization']) {
       // Pengguna keluar atau ganti akun selagi menunggu: data akun lama dibuang.
@@ -315,9 +353,15 @@ class BakaraRequest extends CookieRequest {
     }
     if (response.bodyBytes.isEmpty) {
       // Map kosong berarti sukses (204) bagi modul lain, jadi error harus berisi.
-      return (code, <String, dynamic>{
-        if (code >= 400) ...{'status': false, 'message': 'Server mengembalikan error $code.'},
-      });
+      return (
+        code,
+        <String, dynamic>{
+          if (code >= 400) ...{
+            'status': false,
+            'message': 'Server mengembalikan error $code.',
+          },
+        },
+      );
     }
     try {
       final body = jsonDecode(utf8.decode(response.bodyBytes));
@@ -325,11 +369,15 @@ class BakaraRequest extends CookieRequest {
       return (code, body);
     } on FormatException {
       // Bukan JSON (mis. halaman error HTML 404/500 dari Django).
-      return (response.statusCode, <String, dynamic>{
-        'status': false,
-        'message': 'Server mengembalikan error ${response.statusCode}. '
-            'Pastikan server Django Bakara sudah versi terbaru dan berjalan.',
-      });
+      return (
+        response.statusCode,
+        <String, dynamic>{
+          'status': false,
+          'message':
+              'Server mengembalikan error ${response.statusCode}. '
+              'Pastikan server Django Bakara sudah versi terbaru dan berjalan.',
+        },
+      );
     }
   }
 }

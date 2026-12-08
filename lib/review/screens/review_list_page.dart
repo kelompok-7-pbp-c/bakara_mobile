@@ -39,26 +39,45 @@ class _ReviewListPageState extends State<ReviewListPage> {
   late Future<List<Review>> _reviewsFuture;
   List<Review> _summaryReviews = const [];
   int? _selectedRating;
+  int _requestSeq = 0;
   bool _isMutating = false;
+  bool _isDialogOrRouteOpen = false;
   bool _hasChanged = false;
 
   @override
   void initState() {
     super.initState();
     _request = context.read<BakaraRequest>();
+    _request.session.addListener(_onSessionChanged);
     _reviewsFuture = _loadReviews();
   }
 
+  void _onSessionChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _request.session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
   Future<List<Review>> _loadReviews({bool refreshSummary = false}) async {
+    final requestedRating = _selectedRating;
+    final seq = ++_requestSeq;
+
     final reviews = await ReviewService.fetchReviews(
       _request,
       transaksiId: widget.transaksi?.id,
-      rating: _selectedRating,
+      rating: requestedRating,
       revieweeId: widget.revieweeId,
       reviewerId: widget.reviewerId,
     );
 
-    if (_selectedRating == null) {
+    if (seq != _requestSeq) return reviews;
+
+    if (requestedRating == null) {
       if (mounted) {
         setState(() => _summaryReviews = reviews);
       } else {
@@ -71,10 +90,12 @@ class _ReviewListPageState extends State<ReviewListPage> {
         revieweeId: widget.revieweeId,
         reviewerId: widget.reviewerId,
       );
-      if (mounted) {
-        setState(() => _summaryReviews = all);
-      } else {
-        _summaryReviews = all;
+      if (seq == _requestSeq) {
+        if (mounted) {
+          setState(() => _summaryReviews = all);
+        } else {
+          _summaryReviews = all;
+        }
       }
     }
 
@@ -84,7 +105,11 @@ class _ReviewListPageState extends State<ReviewListPage> {
   Future<void> _refresh({bool refreshSummary = false}) async {
     final future = _loadReviews(refreshSummary: refreshSummary);
     setState(() => _reviewsFuture = future);
-    await future;
+    try {
+      await future;
+    } catch (_) {
+      // Error tetap ditampilkan oleh FutureBuilder lewat _reviewsFuture.
+    }
   }
 
   void _onSelectRating(int? rating) {
@@ -96,66 +121,91 @@ class _ReviewListPageState extends State<ReviewListPage> {
   }
 
   Future<void> _openCreateForm() async {
+    if (_isDialogOrRouteOpen || _isMutating) return;
     final transaksi = widget.transaksi;
     if (transaksi == null) return;
 
-    final created = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => ReviewFormPage(transaksi: transaksi)),
-    );
-    if (created == true && mounted) {
-      _hasChanged = true;
-      await _refresh(refreshSummary: true);
+    _isDialogOrRouteOpen = true;
+    try {
+      final created = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => ReviewFormPage(transaksi: transaksi)),
+      );
+      if (created == true && mounted) {
+        _hasChanged = true;
+        await _refresh(refreshSummary: true);
+      }
+    } finally {
+      _isDialogOrRouteOpen = false;
     }
   }
 
   Future<void> _openEditForm(Review review) async {
-    final updated = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            ReviewFormPage(transaksi: widget.transaksi, existingReview: review),
-      ),
-    );
-    if (updated == true && mounted) {
-      _hasChanged = true;
-      await _refresh(refreshSummary: true);
+    if (_isDialogOrRouteOpen || _isMutating) return;
+
+    _isDialogOrRouteOpen = true;
+    try {
+      final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReviewFormPage(
+            transaksi: widget.transaksi,
+            existingReview: review,
+          ),
+        ),
+      );
+      if (updated == true && mounted) {
+        _hasChanged = true;
+        await _refresh(refreshSummary: true);
+      }
+    } finally {
+      _isDialogOrRouteOpen = false;
     }
   }
 
   Future<void> _confirmDelete(Review review) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Hapus Ulasan?',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryNavy,
+    if (_isDialogOrRouteOpen || _isMutating) return;
+
+    _isDialogOrRouteOpen = true;
+    final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'Hapus Ulasan?',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryNavy,
+            ),
           ),
+          content: const Text('Ulasan yang dihapus tidak dapat dikembalikan.'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textSecondarySlate),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
         ),
-        content: const Text('Ulasan yang dihapus tidak dapat dikembalikan.'),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textSecondarySlate),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      _isDialogOrRouteOpen = false;
+    }
 
     if (confirmed != true || !mounted) return;
 
