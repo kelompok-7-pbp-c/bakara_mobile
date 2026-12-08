@@ -17,10 +17,14 @@ class BakaraAppBar extends StatefulWidget implements PreferredSizeWidget {
     super.key,
     this.onNavigateTo,
     this.refreshListenable,
+    this.onReviewSubmitted,
   });
 
   final ValueChanged<int>? onNavigateTo;
   final Listenable? refreshListenable;
+
+  /// Dipanggil setelah ulasan terkirim lewat notifikasi, mis. untuk memuat ulang tab Transaksi.
+  final VoidCallback? onReviewSubmitted;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -191,6 +195,10 @@ class _BakaraAppBarState extends State<BakaraAppBar>
             await BakaraNotificationSheet.show(
               context,
               onNavigateTo: widget.onNavigateTo,
+              onReviewSubmitted: () {
+                widget.onReviewSubmitted?.call();
+                _refreshCount();
+              },
             );
             _refreshCount();
           },
