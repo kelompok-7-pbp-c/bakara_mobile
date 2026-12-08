@@ -102,7 +102,7 @@ Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam pro
 
 ### Kesya Clara Dania — Modul Autentikasi & Profil
 * **Tools yang Digunakan:** Claude (Claude Code)
-* **Bagian yang Dibantu AI:** Penulisan kode halaman Masuk, Daftar, Profil, dan Edit Profil; `BakaraRequest` (token dan SSO UI); endpoint mobile di Django; pengujian otomatis; serta pemeriksaan celah keamanan modul.
+* **Bagian yang Dibantu AI:** Penulisan kode halaman Masuk (versi awal dan logika login), Daftar, Profil, dan Edit Profil; `BakaraRequest` (token dan SSO UI); endpoint mobile di Django; pengujian otomatis; serta pemeriksaan celah keamanan modul.
 * **Strategi Prompt:** Meminta tampilan dan pesan mengikuti versi web, lalu meneruskan hasil uji coba tim dan rubrik sebagai bahan perbaikan.
 * **Keterbatasan AI:** Rancangan awal memakai cookie dan CSRF lalu diganti token setelah uji coba tim. Kode SSO versi awal bergantung pada `SECRET_KEY` yang ada di repositori publik sehingga bisa dipalsukan; sekarang memakai kode acak yang disimpan di database.
 
