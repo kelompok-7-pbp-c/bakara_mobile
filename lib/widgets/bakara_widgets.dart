@@ -62,6 +62,7 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initial = username.isEmpty ? '?' : username[0].toUpperCase();
+    final trimmedUrl = photoUrl?.trim() ?? '';
     final fallback = Center(
       child: Text(initial,
           style: TextStyle(
@@ -80,9 +81,9 @@ class ProfileAvatar extends StatelessWidget {
         color: BakaraColors.primary,
         border: goldBorder ? Border.all(color: BakaraColors.accentGold, width: 3) : null,
       ),
-      child: photoUrl == null || photoUrl!.isEmpty
+      child: trimmedUrl.isEmpty
           ? fallback
-          : Image.network(photoUrl!,
+          : Image.network(trimmedUrl,
               fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
     );
   }

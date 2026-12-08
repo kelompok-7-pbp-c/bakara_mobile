@@ -38,6 +38,7 @@ class _BakaraAppBarState extends State<BakaraAppBar>
   late final BakaraRequest _request;
   Timer? _pollTimer;
   int _notifCount = 0;
+  bool _isNotifSheetOpen = false;
 
   @override
   void initState() {
@@ -47,10 +48,20 @@ class _BakaraAppBarState extends State<BakaraAppBar>
     _request.session.addListener(_onSessionChanged);
     widget.refreshListenable?.addListener(_refreshCount);
     _refreshCount();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
     _pollTimer = Timer.periodic(
       const Duration(seconds: 20),
       (_) => _refreshCount(),
     );
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
   }
 
   @override
@@ -65,13 +76,18 @@ class _BakaraAppBarState extends State<BakaraAppBar>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _startPolling();
       _refreshCount();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _stopPolling();
     }
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _stopPolling();
     WidgetsBinding.instance.removeObserver(this);
     widget.refreshListenable?.removeListener(_refreshCount);
     _request.session.removeListener(_onSessionChanged);
@@ -79,23 +95,40 @@ class _BakaraAppBarState extends State<BakaraAppBar>
   }
 
   void _onSessionChanged() {
-    _refreshCount();
-  }
-
-  Future<void> _refreshCount() async {
     if (!_request.loggedIn) {
       if (mounted && _notifCount != 0) {
         setState(() => _notifCount = 0);
       }
       return;
     }
+    _refreshCount();
+  }
 
+  Future<void> _refreshCount() async {
+    final usedToken = _request.token;
+    if (!_request.loggedIn || usedToken == null) {
+      if (mounted && _notifCount != 0) {
+        setState(() => _notifCount = 0);
+      }
+      return;
+    }
+
+    var failedCount = 0;
     try {
       final results = await Future.wait([
-        TransaksiService.fetchTransaksi(_request)
-            .catchError((_) => <Transaksi>[]),
-        MinatService.fetch(_request, 'penjual').catchError((_) => <Minat>[]),
+        TransaksiService.fetchTransaksi(_request).catchError((_) {
+          failedCount++;
+          return <Transaksi>[];
+        }),
+        MinatService.fetch(_request, 'penjual').catchError((_) {
+          failedCount++;
+          return <Minat>[];
+        }),
       ]);
+
+      // Jangan timpa badge jika sesi berubah/logout atau kedua request gagal (offline).
+      if (!mounted || !_request.loggedIn || _request.token != usedToken) return;
+      if (failedCount == 2) return;
 
       final transaksiList = results[0] as List<Transaksi>;
       final peminatList = results[1] as List<Minat>;
@@ -109,14 +142,36 @@ class _BakaraAppBarState extends State<BakaraAppBar>
           )
           .length;
       final activeMinat = peminatList
-          .where((m) => m.barangStatus == 'tersedia' && m.transaksiStatus.isEmpty)
+          .where(
+            (m) => m.barangStatus == 'tersedia' && m.transaksiStatus.isEmpty,
+          )
           .length;
       final total = activeTrx + activeMinat;
 
-      if (mounted && total != _notifCount) {
+      if (total != _notifCount) {
         setState(() => _notifCount = total);
       }
     } catch (_) {}
+  }
+
+  Future<void> _openNotifSheet() async {
+    if (_isNotifSheetOpen) return;
+    _isNotifSheetOpen = true;
+    try {
+      await BakaraNotificationSheet.show(
+        context,
+        onNavigateTo: widget.onNavigateTo,
+        onReviewSubmitted: () {
+          widget.onReviewSubmitted?.call();
+          _refreshCount();
+        },
+      );
+    } finally {
+      _isNotifSheetOpen = false;
+    }
+    if (mounted) {
+      _refreshCount();
+    }
   }
 
   @override
@@ -191,17 +246,7 @@ class _BakaraAppBarState extends State<BakaraAppBar>
             ],
           ),
           tooltip: 'Notifikasi',
-          onPressed: () async {
-            await BakaraNotificationSheet.show(
-              context,
-              onNavigateTo: widget.onNavigateTo,
-              onReviewSubmitted: () {
-                widget.onReviewSubmitted?.call();
-                _refreshCount();
-              },
-            );
-            _refreshCount();
-          },
+          onPressed: _openNotifSheet,
         ),
         const SizedBox(width: 4),
       ],
