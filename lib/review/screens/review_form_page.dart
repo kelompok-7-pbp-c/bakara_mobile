@@ -50,6 +50,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (_rating < 1 || _rating > 5) {
       setState(() => _ratingError = 'Pilih rating 1 sampai 5 bintang.');
       return;
@@ -109,9 +110,11 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundLight,
-      appBar: AppBar(
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Scaffold(
+        backgroundColor: AppColors.backgroundLight,
+        appBar: AppBar(
         backgroundColor: AppColors.backgroundWhite,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -126,6 +129,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           ),
         ),
       ),
+    
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -175,7 +179,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                       }),
                     ),
                   ),
-                  if (_rating > 0) ...[
+                  if (_rating >= 1 && _rating <= 5) ...[
                     const SizedBox(height: 6),
                     Center(
                       child: Text(
@@ -185,7 +189,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
                           3: 'Cukup',
                           4: 'Baik',
                           5: 'Sangat Puas',
-                        }[_rating]!,
+                        }[_rating] ?? '',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -284,6 +288,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
           ],
         ),
       ),
+    ),
     );
   }
 

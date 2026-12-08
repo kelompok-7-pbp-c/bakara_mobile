@@ -20,12 +20,12 @@ class ReviewService {
   /// Batas panjang komentar yang sama dengan `ReviewForm.MAX_KOMENTAR` di Django.
   static const int maxKomentarLength = 500;
 
-  static bool _isAuthError(String message) {
+  static bool _isAuthError(int? statusCode, String message) {
+    if (statusCode == 401) return true;
     final lower = message.toLowerCase();
     return lower.contains('token') ||
         lower.contains('authentication') ||
-        lower.contains('credentials') ||
-        lower.contains('not provided');
+        lower.contains('credentials');
   }
 
   /// Mengambil daftar ulasan dari `GET /api/v1/reviews/`. Boleh dipanggil tanpa login.
@@ -51,12 +51,13 @@ class ReviewService {
       queryParameters: queryParams.isEmpty ? null : queryParams,
     ).toString();
 
+    final usedToken = request.token;
     final response = await request
         .get(path)
         .timeout(const Duration(seconds: 10));
+    final statusCode = request.lastStatusCode;
 
-    if (response is List ||
-        (response is Map && response['results'] is List)) {
+    if (response is List || (response is Map && response['results'] is List)) {
       var list = reviewFromJson(response);
       if (revieweeId != null && revieweeId.isNotEmpty) {
         list = list.where((r) => r.revieweeId == revieweeId).toList();
@@ -67,11 +68,23 @@ class ReviewService {
       return list;
     }
 
+    if (statusCode == 401) {
+      if (usedToken != null && usedToken == request.token) {
+        request.markLoggedOut();
+      }
+      throw const ReviewException(
+        'Sesi telah berakhir. Silakan masuk kembali.',
+        unauthorized: true,
+      );
+    }
+
     // DRF mengembalikan {'detail': '...'} saat token tidak valid.
     if (response is Map && response.containsKey('detail')) {
       final detail = response['detail'].toString();
-      if (_isAuthError(detail)) {
-        request.markLoggedOut();
+      if (_isAuthError(statusCode, detail)) {
+        if (usedToken != null && usedToken == request.token) {
+          request.markLoggedOut();
+        }
         throw const ReviewException(
           'Sesi telah berakhir. Silakan masuk kembali.',
           unauthorized: true,
@@ -109,6 +122,7 @@ class ReviewService {
       return {'success': false, 'message': validationError};
     }
 
+    final usedToken = request.token;
     try {
       final response = await request
           .postJson(ApiConfig.reviews, {
@@ -121,6 +135,7 @@ class ReviewService {
       return _handleMutationResponse(
         request,
         response,
+        usedToken: usedToken,
         successMessage: 'Ulasan berhasil dikirim.',
         fallbackError: 'Gagal mengirim ulasan.',
       );
@@ -149,6 +164,7 @@ class ReviewService {
       return {'success': false, 'message': validationError};
     }
 
+    final usedToken = request.token;
     try {
       final response = await request
           .patchJson('${ApiConfig.reviews}$reviewId/', {
@@ -160,6 +176,7 @@ class ReviewService {
       return _handleMutationResponse(
         request,
         response,
+        usedToken: usedToken,
         successMessage: 'Ulasan berhasil diperbarui.',
         fallbackError: 'Gagal memperbarui ulasan.',
       );
@@ -182,23 +199,37 @@ class ReviewService {
       };
     }
 
+    final usedToken = request.token;
     try {
       final response = await request
           .delete('${ApiConfig.reviews}$reviewId/')
           .timeout(const Duration(seconds: 10));
+      final statusCode = request.lastStatusCode;
 
-      if (response is Map &&
-          (response.isEmpty || response['status'] == true)) {
+      if (statusCode == 200 || statusCode == 204) {
         return {
           'success': true,
           'message': 'Ulasan berhasil dihapus.',
         };
       }
 
+      if (statusCode == 401) {
+        if (usedToken != null && usedToken == request.token) {
+          request.markLoggedOut();
+        }
+        return {
+          'success': false,
+          'unauthorized': true,
+          'message': 'Sesi telah berakhir. Silakan masuk kembali.',
+        };
+      }
+
       if (response is Map) {
         if (response['detail'] != null &&
-            _isAuthError(response['detail'].toString())) {
-          request.markLoggedOut();
+            _isAuthError(statusCode, response['detail'].toString())) {
+          if (usedToken != null && usedToken == request.token) {
+            request.markLoggedOut();
+          }
           return {
             'success': false,
             'unauthorized': true,
@@ -236,9 +267,12 @@ class ReviewService {
   static Map<String, dynamic> _handleMutationResponse(
     BakaraRequest request,
     dynamic response, {
+    required String? usedToken,
     required String successMessage,
     required String fallbackError,
   }) {
+    final statusCode = request.lastStatusCode;
+
     // Sukses: server mengembalikan objek ulasan yang memiliki 'id'.
     if (response is Map && response.containsKey('id')) {
       return {
@@ -248,10 +282,23 @@ class ReviewService {
       };
     }
 
+    if (statusCode == 401) {
+      if (usedToken != null && usedToken == request.token) {
+        request.markLoggedOut();
+      }
+      return {
+        'success': false,
+        'unauthorized': true,
+        'message': 'Sesi telah berakhir. Silakan masuk kembali.',
+      };
+    }
+
     if (response is Map) {
       if (response['detail'] != null &&
-          _isAuthError(response['detail'].toString())) {
-        request.markLoggedOut();
+          _isAuthError(statusCode, response['detail'].toString())) {
+        if (usedToken != null && usedToken == request.token) {
+          request.markLoggedOut();
+        }
         return {
           'success': false,
           'unauthorized': true,
@@ -277,8 +324,9 @@ class ReviewService {
     if (response['detail'] != null) return response['detail'].toString();
     if (response['message'] != null) return response['message'].toString();
 
-    final source =
-        response['errors'] is Map ? response['errors'] as Map : response;
+    final source = response['errors'] is Map
+        ? response['errors'] as Map
+        : response;
     final pesan = <String>[];
     source.forEach((key, value) {
       if (key == 'status') return;
