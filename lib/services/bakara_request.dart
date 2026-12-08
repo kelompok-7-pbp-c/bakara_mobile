@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -11,17 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 
-/// Klien API Bakara dengan autentikasi token DRF (Tutorial 10).
-///
-/// Login ke `POST /api/v1/auth/token/` menghasilkan token; setiap request
-/// berikutnya membawa header `Authorization: Token <token>`. Tidak ada cookie
-/// sesi dan tidak perlu CSRF, jadi aman dipakai di Chrome (Flutter web),
-/// emulator Android, maupun iOS.
-///
-/// Instance yang sama didaftarkan di Provider sebagai `CookieRequest` dan
-/// `BakaraRequest`, jadi kode ala tutorial (`context.watch<CookieRequest>()`,
-/// `request.get(...)`, `request.postJson(...)`) tetap jalan. Kirim path relatif
-/// (mis. `ApiConfig.transaksi`) atau URL penuh.
 class BakaraRequest extends CookieRequest {
   BakaraRequest({String? baseUrl, http.Client? client})
     : baseUrl = baseUrl ?? ApiConfig.baseUrl,
@@ -29,18 +18,13 @@ class BakaraRequest extends CookieRequest {
 
   static const String _tokenKey = 'bakara_token';
   static const String _profileKey = 'bakara_cache_profile';
-
-  /// Awalan semua cache offline milik akun (profil, transaksi). Dihapus saat
-  /// keluar supaya akun berikutnya di HP yang sama tidak melihat data lama.
   static const String accountCachePrefix = 'bakara_cache_';
-
   static const Duration _timeout = Duration(seconds: 30);
 
   final String baseUrl;
   final http.Client _client;
   SharedPreferences? _prefs;
 
-  /// Token DRF milik pengguna yang sedang login (null jika belum login).
   String? token;
 
   /// HTTP status code dari respons terakhir.
@@ -50,26 +34,40 @@ class BakaraRequest extends CookieRequest {
   /// Contoh: `ValueListenableBuilder(valueListenable: request.session, ...)`.
   final ValueNotifier<bool> session = ValueNotifier(false);
 
-  /// Skema deep link aplikasi (sama dengan MOBILE_SSO_APP_SCHEME di Django
-  /// dan intent-filter CallbackActivity di AndroidManifest.xml).
   static const String ssoCallbackScheme = 'bakara';
   static const String ssoFailedMessage =
       'Login SSO UI gagal. Silakan coba lagi.';
 
-  /// Header untuk request terautentikasi, bisa juga dipakai langsung dengan
-  /// package http: `http.get(uri, headers: request.authHeaders)`.
   Map<String, String> get authHeaders => {
     'Accept': 'application/json',
     if (token != null) 'Authorization': 'Token $token',
   };
 
-  /// Muat token tersimpan (SharedPreferences).
+  String? get currentUsername {
+    final user = jsonData['user'];
+    if (user is Map && user['username'] != null) {
+      final name = user['username'].toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    final profile = jsonData['profile'];
+    if (profile is Map && profile['username'] != null) {
+      final name = profile['username'].toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    if (jsonData['username'] != null) {
+      final name = jsonData['username'].toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    final cached = cachedProfile?['username']?.toString().trim();
+    if (cached != null && cached.isNotEmpty) return cached;
+    return null;
+  }
+
   @override
   Future init() async {
     if (_prefs != null) return;
     _prefs = await SharedPreferences.getInstance();
     _setToken(_prefs!.getString(_tokenKey), save: false);
-    // Modul lain membaca jsonData['user'], jadi isi juga setelah app dibuka ulang.
     final profile = loggedIn ? cachedProfile : null;
     if (profile != null) saveProfile(profile);
   }
@@ -107,23 +105,18 @@ class BakaraRequest extends CookieRequest {
     session.value = loggedIn;
   }
 
-  /// Tandai sesi berakhir (mis. server menolak token / logout).
   void markLoggedOut() => _setToken(null);
 
-  /// Cek ke server apakah token tersimpan masih berlaku.
   Future<bool> restoreSession() async {
     await init();
     if (token == null) return false;
     try {
       await fetchProfile().timeout(const Duration(seconds: 3));
-    } catch (_) {
-      // Server tidak bisa dihubungi: tetap pakai token & profil tersimpan.
-    }
+    } catch (_) {}
     session.value = loggedIn;
     return loggedIn;
   }
 
-  /// Profil terakhir yang tersimpan di perangkat (untuk tampilan offline).
   Map<String, dynamic>? get cachedProfile {
     final current = jsonData['profile'];
     if (current is Map) return Map<String, dynamic>.from(current);
@@ -149,9 +142,6 @@ class BakaraRequest extends CookieRequest {
     _prefs?.setString(_profileKey, jsonEncode(profile));
   }
 
-  /// Ambil profil dari server. Mengembalikan null jika token ditolak (401/403,
-  /// pengguna otomatis dikeluarkan). Gangguan lain seperti 429 atau 500
-  /// melempar [http.ClientException] tanpa mengeluarkan pengguna.
   Future<Map<String, dynamic>?> fetchProfile() async {
     await init();
     final request = http.Request('GET', Uri.parse(_url(ApiConfig.profile)))
@@ -169,7 +159,6 @@ class BakaraRequest extends CookieRequest {
     throw http.ClientException('HTTP $code', request.url);
   }
 
-  /// Nonaktifkan akun sendiri. [username] adalah konfirmasi yang diketik.
   Future<dynamic> deactivateAccount(String username) async {
     final response = await _send('DELETE', ApiConfig.profile, {
       'confirm': username,
@@ -178,8 +167,6 @@ class BakaraRequest extends CookieRequest {
     return response;
   }
 
-  /// Login username/email + password. [url] biasanya `ApiConfig.login`
-  /// (`/api/v1/auth/token/`). Respons: `status`, `message`, `token`, `user`, ...
   @override
   Future<dynamic> login(String url, dynamic data) async {
     await init();
@@ -195,13 +182,7 @@ class BakaraRequest extends CookieRequest {
     return response;
   }
 
-  /// Login SSO UI. Membuka halaman SSO UI (tab baru di web, in-app browser di
-  /// Android/iOS), lalu menukar kode sekali pakai dengan token (PKCE).
-  ///
-  /// Mengembalikan respons login (`status`, `message`, `level`, `user`, ...),
-  /// atau `null` jika pengguna membatalkan.
   Future<Map<String, dynamic>?> loginWithSso() async {
-    // Tanpa `await` sebelum membuka halaman SSO agar tidak diblokir popup blocker.
     final verifier = _randomVerifier();
     final challenge = base64Url
         .encode(sha256.convert(ascii.encode(verifier)).bytes)
@@ -241,7 +222,7 @@ class BakaraRequest extends CookieRequest {
   static String _randomVerifier() {
     final random = Random.secure();
     final bytes = List<int>.generate(32, (_) => random.nextInt(256));
-    return base64Url.encode(bytes).replaceAll('=', ''); // 43 karakter
+    return base64Url.encode(bytes).replaceAll('=', '');
   }
 
   String _url(String pathOrUrl) =>
@@ -256,16 +237,13 @@ class BakaraRequest extends CookieRequest {
   @override
   Future<dynamic> get(String url) => _send('GET', url, null);
 
-  /// Body Map dikirim sebagai JSON (DRF menerima JSON maupun form).
   @override
   Future<dynamic> post(String url, dynamic data) => _send('POST', url, data);
 
-  /// Bisa diberi Map atau String JSON.
   @override
   Future<dynamic> postJson(String url, dynamic data) =>
       _send('POST', url, data);
 
-  /// Logout: token dicabut di server, lalu dihapus dari perangkat.
   @override
   Future<dynamic> logout(String url) async {
     await init();
@@ -273,7 +251,6 @@ class BakaraRequest extends CookieRequest {
     try {
       return await _send('POST', url, null).timeout(const Duration(seconds: 5));
     } finally {
-      // Ketukan ganda tidak boleh mengeluarkan akun yang baru masuk.
       if (token == usedToken) markLoggedOut();
     }
   }
@@ -285,8 +262,6 @@ class BakaraRequest extends CookieRequest {
 
   Future<dynamic> delete(String url) => _send('DELETE', url, null);
 
-  /// Kirim form multipart (mis. upload foto profil). [files] berisi
-  /// nama field → (nama file, isi file).
   Future<dynamic> sendMultipart(
     String method,
     String url, {
@@ -328,8 +303,6 @@ class BakaraRequest extends CookieRequest {
   Future<dynamic> _dispatch(http.BaseRequest request) async =>
       (await _exchange(request)).$2;
 
-  /// Server Bakara membalas 403 (bukan 401) untuk token yang tidak berlaku,
-  /// jadi dibedakan dari 403 "bukan pemilik" lewat pesan DRF-nya.
   static bool _isTokenRejected(int code, dynamic body) =>
       code == 401 ||
       (code == 403 &&
@@ -348,16 +321,17 @@ class BakaraRequest extends CookieRequest {
     lastStatusCode = code;
     final sentAuth = request.headers['Authorization'];
     if (sentAuth != null && sentAuth != authHeaders['Authorization']) {
-      // Pengguna keluar atau ganti akun selagi menunggu: data akun lama dibuang.
       throw http.ClientException('Sesi sudah berganti.', request.url);
     }
     if (response.bodyBytes.isEmpty) {
+      if (sentAuth != null && code == 401) markLoggedOut();
       // Map kosong berarti sukses (204) bagi modul lain, jadi error harus berisi.
       return (
         code,
         <String, dynamic>{
           if (code >= 400) ...{
             'status': false,
+            if (code == 401) 'detail': 'Invalid token.',
             'message': 'Server mengembalikan error $code.',
           },
         },
@@ -368,13 +342,14 @@ class BakaraRequest extends CookieRequest {
       if (sentAuth != null && _isTokenRejected(code, body)) markLoggedOut();
       return (code, body);
     } on FormatException {
+      if (sentAuth != null && code == 401) markLoggedOut();
       // Bukan JSON (mis. halaman error HTML 404/500 dari Django).
       return (
-        response.statusCode,
+        code,
         <String, dynamic>{
           'status': false,
           'message':
-              'Server mengembalikan error ${response.statusCode}. '
+              'Server mengembalikan error $code. '
               'Pastikan server Django Bakara sudah versi terbaru dan berjalan.',
         },
       );
