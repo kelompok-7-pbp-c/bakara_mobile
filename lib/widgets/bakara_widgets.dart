@@ -95,8 +95,11 @@ class AuthPage extends StatelessWidget {
     super.key,
     required this.children,
     this.messages = const [],
+    this.wide = false,
   });
 
+  /// Kartu lebih lebar di tablet, dipakai bersama [TwoColumns].
+  final bool wide;
   final List<Widget> children;
   final List<FlashMessage> messages;
 
@@ -114,7 +117,7 @@ class AuthPage extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: narrow ? 24 : 64),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: BoxConstraints(maxWidth: wide ? 760 : 420),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -143,6 +146,29 @@ class AuthPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Satu kolom di HP, dua kolom di tablet.
+class TwoColumns extends StatelessWidget {
+  const TwoColumns({super.key, required this.left, required this.right});
+
+  final List<Widget> left;
+  final List<Widget> right;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget column(List<Widget> children) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 560
+          ? column([...left, ...right])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: column(left)),
+              const SizedBox(width: 32),
+              Expanded(child: column(right)),
+            ]),
     );
   }
 }
@@ -218,10 +244,20 @@ class FormGroup extends StatelessWidget {
             const SizedBox(height: 4),
             for (final h in help) Text('•  $h', style: helpStyle),
           ],
-          for (final e in errors) ...[
-            const SizedBox(height: 4),
-            Text(e, style: const TextStyle(fontSize: 13, color: BakaraColors.error)),
-          ],
+          // Pesan error muncul/hilang dengan halus saat validasi langsung.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.topLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final e in errors) ...[
+                  const SizedBox(height: 4),
+                  Text(e, style: const TextStyle(fontSize: 13, color: BakaraColors.error)),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

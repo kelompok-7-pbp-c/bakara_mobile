@@ -67,6 +67,7 @@ class _LoginPageState extends State<LoginPage>
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
     final username = _username.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {

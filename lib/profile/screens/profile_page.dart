@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../config/api_config.dart';
 import '../../models/profile.dart';
+import '../../services/api_errors.dart';
 import '../../services/bakara_request.dart';
 import '../../core/theme/bakara_theme.dart';
 import '../../widgets/bakara_widgets.dart';
@@ -30,29 +30,41 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    // Tampilkan dulu data dari respons login, lalu segarkan dari server.
-    final cached = context.read<BakaraRequest>().jsonData['profile'];
-    if (cached is Map) _profile = Profile.fromJson(Map<String, dynamic>.from(cached));
+    // Tampilkan dulu profil tersimpan (juga saat offline), lalu segarkan.
+    final cached = context.read<BakaraRequest>().cachedProfile;
+    if (cached != null) _profile = Profile.fromJson(cached);
     _load();
   }
 
   Future<void> _load() async {
     final request = context.read<BakaraRequest>();
     try {
-      final response = await request.get(ApiConfig.profile);
+      final profile = await request.fetchProfile();
       if (!mounted) return;
-      if (response is Map && response['status'] == true) {
+      if (profile != null) {
         setState(() {
-          _profile = Profile.fromJson(Map<String, dynamic>.from(response['profile']));
+          _profile = Profile.fromJson(profile);
           _error = null;
         });
-      } else {
+      } else if (!request.loggedIn) {
         // Sesi habis: sama seperti @login_required di web.
-        request.markLoggedOut();
         goTo(context, const LoginPage());
       }
     } catch (_) {
       if (mounted) setState(() => _error = 'Tidak dapat terhubung ke server Bakara.');
+    }
+  }
+
+  Future<void> _deactivate(String username) async {
+    final message = await showDialog<String>(
+      context: context,
+      builder: (_) => _DeactivateDialog(
+        username: username,
+        request: context.read<BakaraRequest>(),
+      ),
+    );
+    if (message != null && mounted) {
+      goTo(context, LoginPage(messages: [FlashMessage.info(message)]));
     }
   }
 
@@ -111,6 +123,7 @@ class _ProfilePageState extends State<ProfilePage> {
           label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
           onPressed: () => goTo(context, EditProfilePage(profile: p)),
         ),
+        AuthSwitch(link: 'Nonaktifkan akun', onTap: () => _deactivate(p.username)),
         const InfoFooterLinks(),
       ],
     );
@@ -147,6 +160,90 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Konfirmasi dengan mengetik username supaya akun tidak nonaktif karena
+/// salah ketuk. Ditutup dengan pesan server jika berhasil.
+class _DeactivateDialog extends StatefulWidget {
+  const _DeactivateDialog({required this.username, required this.request});
+
+  final String username;
+  final BakaraRequest request;
+
+  @override
+  State<_DeactivateDialog> createState() => _DeactivateDialogState();
+}
+
+class _DeactivateDialogState extends State<_DeactivateDialog> {
+  final _confirm = TextEditingController();
+  String? _error;
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      final response = await widget.request.deactivateAccount(_confirm.text.trim());
+      if (response is Map && response['status'] == true) {
+        if (mounted) Navigator.of(context).pop(response['message'].toString());
+        return;
+      }
+      error = describeApiError(response);
+    } catch (_) {
+      error = 'Tidak dapat terhubung ke server Bakara.';
+    }
+    if (mounted) {
+      setState(() {
+        _loading = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = !_loading && _confirm.text.trim() == widget.username;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Nonaktifkan akun?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Kamu tidak bisa masuk lagi dengan akun ini, termasuk lewat SSO UI. '
+              'Ketik "${widget.username}" untuk melanjutkan.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirm,
+            autocorrect: false,
+            enabled: !_loading,
+            decoration: InputDecoration(labelText: 'Username', errorText: _error, errorMaxLines: 3),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: ready ? _submit : null,
+          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+          child: Text(_loading ? 'Memproses…' : 'Nonaktifkan'),
+        ),
+      ],
     );
   }
 }

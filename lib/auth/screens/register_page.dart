@@ -9,6 +9,7 @@ import '../../services/bakara_request.dart';
 import '../../widgets/bakara_widgets.dart';
 import 'login_page.dart';
 import '../auth_navigation.dart';
+import '../validators.dart';
 
 import '../../info/widgets/info_footer_links.dart';
 
@@ -27,9 +28,29 @@ class _RegisterPageState extends State<RegisterPage> {
   final _password2 = TextEditingController();
   ApiErrors _errors = ApiErrors.empty;
   bool _loading = false;
+  final _debouncer = FieldDebouncer();
+
+  String? _validate(String field) => switch (field) {
+        'username' => Validators.username(_username.text),
+        'email' => Validators.email(_email.text),
+        'password1' => Validators.password(_password1.text),
+        _ => Validators.confirmation(_password2.text, _password1.text),
+      };
+
+  /// Cek field setelah pengguna berhenti mengetik.
+  void _onChanged(String field) => _debouncer.run(field, () {
+        if (!mounted) return;
+        setState(() {
+          _errors = _errors.withField(field, _validate(field));
+          if (field == 'password1' && _password2.text.isNotEmpty) {
+            _errors = _errors.withField('password2', _validate('password2'));
+          }
+        });
+      });
 
   @override
   void dispose() {
+    _debouncer.cancel();
     for (final c in [_username, _email, _password1, _password2]) {
       c.dispose();
     }
@@ -43,10 +64,12 @@ class _RegisterPageState extends State<RegisterPage> {
       'password1': _password1.text,
       'password2': _password2.text,
     };
-    final empty = data.entries.where((e) => e.value.isEmpty).map((e) => e.key);
-    if (empty.isNotEmpty) {
+    if (_loading) return;
+    _debouncer.cancel();
+    final invalid = {for (final f in data.keys) f: ?_validate(f)};
+    if (invalid.isNotEmpty) {
       setState(() => _errors =
-          ApiErrors({for (final f in empty) f: [requiredFieldMessage]}, const []));
+          ApiErrors({for (final e in invalid.entries) e.key: [e.value]}, const []));
       return;
     }
     setState(() {
@@ -85,6 +108,7 @@ class _RegisterPageState extends State<RegisterPage> {
           errors: _errors.of('username'),
           child: TextField(
             controller: _username,
+            onChanged: (_) => _onChanged('username'),
             maxLength: 150,
             autocorrect: false,
             decoration: const InputDecoration(counterText: ''),
@@ -96,6 +120,7 @@ class _RegisterPageState extends State<RegisterPage> {
           errors: _errors.of('email'),
           child: TextField(
             controller: _email,
+            onChanged: (_) => _onChanged('email'),
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
           ),
@@ -109,7 +134,11 @@ class _RegisterPageState extends State<RegisterPage> {
             'Your password can’t be entirely numeric.',
           ],
           errors: _errors.of('password1') + _errors.of('password'),
-          child: TextField(controller: _password1, obscureText: true),
+          child: TextField(
+            controller: _password1,
+            obscureText: true,
+            onChanged: (_) => _onChanged('password1'),
+          ),
         ),
         FormGroup(
           label: 'Password confirmation',
@@ -117,6 +146,7 @@ class _RegisterPageState extends State<RegisterPage> {
           errors: _errors.of('password2') + _errors.of('password_confirm'),
           child: TextField(
             controller: _password2,
+            onChanged: (_) => _onChanged('password2'),
             obscureText: true,
             onSubmitted: (_) => _submit(),
           ),
