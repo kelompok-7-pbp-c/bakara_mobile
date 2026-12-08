@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
 import '../minat_kontak/models/minat.dart';
 import '../minat_kontak/services/minat_service.dart';
+import '../review/screens/review_form_page.dart';
 import '../services/bakara_request.dart';
 import '../transaksi/models/transaksi.dart';
 import '../transaksi/services/transaksi_service.dart';
@@ -17,6 +18,7 @@ class _BakaraNotifItem {
     required this.subtitle,
     required this.targetTab,
     required this.timestamp,
+    this.reviewTarget,
   });
 
   final IconData icon;
@@ -25,6 +27,10 @@ class _BakaraNotifItem {
   final String subtitle;
   final int targetTab;
   final DateTime timestamp;
+
+  /// Jika terisi, mengetuk notifikasi langsung membuka form ulasan transaksi ini
+  /// (sama seperti Web yang membuka `review/?transaksi=<id>`).
+  final Transaksi? reviewTarget;
 }
 
 // Modal bottom sheet untuk menampilkan notifikasi di BakaraAppBar
@@ -32,19 +38,27 @@ class BakaraNotificationSheet extends StatefulWidget {
   const BakaraNotificationSheet({
     super.key,
     required this.onNavigateTo,
+    this.onReviewSubmitted,
   });
 
   final ValueChanged<int>? onNavigateTo;
 
+  /// Dipanggil setelah ulasan berhasil dikirim dari notifikasi.
+  final VoidCallback? onReviewSubmitted;
+
   static Future<void> show(
     BuildContext context, {
     ValueChanged<int>? onNavigateTo,
+    VoidCallback? onReviewSubmitted,
   }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => BakaraNotificationSheet(onNavigateTo: onNavigateTo),
+      builder: (_) => BakaraNotificationSheet(
+        onNavigateTo: onNavigateTo,
+        onReviewSubmitted: onReviewSubmitted,
+      ),
     );
   }
 
@@ -120,6 +134,7 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
                   '${t.barangNama} • Bagikan pengalamanmu dengan ${t.partnerName}',
               targetTab: 2,
               timestamp: ts,
+              reviewTarget: t,
             ),
           );
         }
@@ -270,9 +285,24 @@ class _BakaraNotificationSheetState extends State<BakaraNotificationSheet> {
                             Icons.chevron_right_rounded,
                             color: AppColors.textSecondarySlate,
                           ),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onNavigateTo?.call(item.targetTab);
+                          onTap: () async {
+                            final target = item.reviewTarget;
+                            if (target == null) {
+                              Navigator.pop(context);
+                              widget.onNavigateTo?.call(item.targetTab);
+                              return;
+                            }
+                            // Ambil navigator sebelum sheet ditutup, lalu buka form ulasan.
+                            final nav = Navigator.of(context);
+                            final onDone = widget.onReviewSubmitted;
+                            nav.pop();
+                            final submitted = await nav.push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ReviewFormPage(transaksi: target),
+                              ),
+                            );
+                            if (submitted == true) onDone?.call();
                           },
                         );
                       },

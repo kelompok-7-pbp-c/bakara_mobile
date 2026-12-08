@@ -164,6 +164,13 @@ class _BakaraShellState extends State<BakaraShell> {
     super.dispose();
   }
 
+  // Ulasan terkirim dari notifikasi: muat ulang Transaksi agar tombol "Beri Ulasan"
+  // berubah menjadi "Lihat Ulasan", dan segarkan badge notifikasi.
+  void _onReviewSubmitted() {
+    _transaksiRefresh.value++;
+    _notifRefresh.value++;
+  }
+
   void _onTabTapped(int index) {
     if (index == _homeTab && _currentIndex != _homeTab) {
       _homeRefresh.value++;
@@ -231,6 +238,7 @@ class _BakaraShellState extends State<BakaraShell> {
       appBar: BakaraAppBar(
         onNavigateTo: _onTabTapped,
         refreshListenable: _notifRefresh,
+        onReviewSubmitted: _onReviewSubmitted,
       ),
 
       // Drawer navigasi global — ikut berubah saat login/logout
