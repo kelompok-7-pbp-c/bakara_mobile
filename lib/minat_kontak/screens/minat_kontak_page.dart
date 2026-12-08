@@ -41,6 +41,8 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   String _selectedPeran = 'pembeli';
   String _selectedStatus = 'semua';
   bool _busy = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   static const List<Map<String, String>> _peranTabs = [
     {'label': 'Barang Diminati', 'value': 'pembeli'},
@@ -67,6 +69,7 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   void dispose() {
     widget.refreshListenable?.removeListener(_reload);
     _request.session.removeListener(_reload);
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -104,6 +107,22 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
       'proses' => kategori == MinatKategori.proses,
       _ => true,
     };
+  }
+
+  /// Cocokkan kata kunci dengan nama barang atau nama/username kontak.
+  bool _cocokCari(Minat item) {
+    final q = _searchQuery.toLowerCase();
+    if (q.isEmpty) return true;
+    return [
+      item.barangNama,
+      item.namaKontak,
+      item.isPembeli ? item.penjualUsername : item.pembeliUsername,
+    ].any((teks) => teks.toLowerCase().contains(q));
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
   }
 
   Future<void> _handleAksi(Minat minat, {required bool proses}) async {
@@ -290,7 +309,11 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
                       final aktif = (snapshot.data ?? const <Minat>[])
                           .where((item) => !item.barangSelesai)
                           .toList();
-                      final list = aktif.where(_cocokStatus).toList();
+                      final list = aktif
+                          .where(
+                            (item) => _cocokStatus(item) && _cocokCari(item),
+                          )
+                          .toList();
                       final isBuyer = _selectedPeran == 'pembeli';
                       return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -333,6 +356,64 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Kolom cari, sama dengan halaman Transaksi.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _searchQuery = value.trim()),
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.primaryNavy,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Cari nama barang atau kontak...',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondarySlate,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: 18,
+                  color: AppColors.textSecondarySlate,
+                ),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: AppColors.textSecondarySlate,
+                        ),
+                        onPressed: _clearSearch,
+                      )
+                    : null,
+                filled: true,
+                fillColor: AppColors.backgroundLight,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.borderLight),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.borderLight),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: AppColors.primaryNavy,
+                    width: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Container(
@@ -569,7 +650,10 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   Widget _buildEmptyState({required bool isBuyer, required bool difilter}) {
     final String title;
     final String subtitle;
-    if (difilter) {
+    if (difilter && _searchQuery.isNotEmpty) {
+      title = 'Tidak Ada yang Cocok';
+      subtitle = 'Tidak ditemukan minat untuk "$_searchQuery".';
+    } else if (difilter) {
       title = 'Tidak Ada yang Cocok';
       subtitle = 'Tidak ada minat dengan status ini. Coba pilih status lain.';
     } else if (isBuyer) {

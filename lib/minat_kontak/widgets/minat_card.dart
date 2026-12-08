@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../models/minat.dart';
 
-/// Kategori status minat, dipakai untuk pill status dan chip filter.
-enum MinatKategori { tersedia, menunggu, proses, lainnya }
+/// Kategori status minat untuk chip filter. Aturannya sama dengan
+/// `minat/tampilan.py` di web agar filter di kedua platform cocok.
+enum MinatKategori { tersedia, menunggu, proses }
 
 MinatKategori kategoriMinat(Minat item) {
   if (item.transaksiStatus == 'menunggu') return MinatKategori.menunggu;
@@ -12,7 +13,8 @@ MinatKategori kategoriMinat(Minat item) {
       item.barangStatus == 'dalam_proses') {
     return MinatKategori.proses;
   }
-  if (!item.isPembeli && !item.bisaDiproses) return MinatKategori.lainnya;
+  // "Ada Pengajuan Lain": pengajuan peminat lain sedang menunggu konfirmasi.
+  if (!item.isPembeli && !item.bisaDiproses) return MinatKategori.menunggu;
   return MinatKategori.tersedia;
 }
 
