@@ -26,14 +26,40 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   Profile? _profile;
   String? _error;
+  bool _visible = true;
+  bool _openingEdit = false;
 
   @override
   void initState() {
     super.initState();
     // Tampilkan dulu profil tersimpan (juga saat offline), lalu segarkan.
     final cached = context.read<BakaraRequest>().cachedProfile;
-    if (cached != null) _profile = Profile.fromJson(cached);
+    try {
+      if (cached != null) _profile = Profile.fromJson(cached);
+    } catch (_) {
+      // Cache rusak atau dari versi lama: tunggu data server.
+    }
     _load();
+  }
+
+  /// Tab Profile dibuka lagi: ambil data terbaru, mis. setelah diedit di web.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = Visibility.of(context);
+    if (visible && !_visible) _load();
+    _visible = visible;
+  }
+
+  /// Segarkan dulu supaya form tidak menimpa perubahan terbaru dari web.
+  Future<void> _edit() async {
+    if (_openingEdit) return;
+    setState(() => _openingEdit = true);
+    final request = context.read<BakaraRequest>();
+    await _load().timeout(const Duration(seconds: 3), onTimeout: () {});
+    if (!mounted) return;
+    setState(() => _openingEdit = false);
+    if (request.loggedIn) goTo(context, EditProfilePage(profile: _profile!));
   }
 
   Future<void> _load() async {
@@ -56,6 +82,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _deactivate(String username) async {
+    final navigator = Navigator.of(context);
     final message = await showDialog<String>(
       context: context,
       builder: (_) => _DeactivateDialog(
@@ -63,8 +90,8 @@ class _ProfilePageState extends State<ProfilePage> {
         request: context.read<BakaraRequest>(),
       ),
     );
-    if (message != null && mounted) {
-      goTo(context, LoginPage(messages: [FlashMessage.info(message)]));
+    if (message != null && navigator.mounted) {
+      goTo(navigator.context, LoginPage(messages: [FlashMessage.info(message)]));
     }
   }
 
@@ -95,6 +122,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     return AuthPage(
+      onRefresh: _load,
       messages: [...widget.messages, if (_error != null) FlashMessage.error(_error!)],
       children: [
         Center(
@@ -121,7 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         BakaraButton(
           label: p.isComplete ? 'Edit Profil' : 'Lengkapi Profil',
-          onPressed: () => goTo(context, EditProfilePage(profile: p)),
+          onPressed: _openingEdit ? null : _edit,
         ),
         AuthSwitch(link: 'Nonaktifkan akun', onTap: () => _deactivate(p.username)),
         const InfoFooterLinks(),
@@ -214,7 +242,9 @@ class _DeactivateDialogState extends State<_DeactivateDialog> {
   @override
   Widget build(BuildContext context) {
     final ready = !_loading && _confirm.text.trim() == widget.username;
-    return AlertDialog(
+    return PopScope(
+      canPop: !_loading,
+      child: AlertDialog(
       scrollable: true,
       title: const Text('Nonaktifkan akun?'),
       content: Column(
@@ -244,6 +274,7 @@ class _DeactivateDialogState extends State<_DeactivateDialog> {
           child: Text(_loading ? 'Memproses…' : 'Nonaktifkan'),
         ),
       ],
+      ),
     );
   }
 }

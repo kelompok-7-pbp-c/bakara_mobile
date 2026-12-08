@@ -68,6 +68,9 @@ class _LoginPageState extends State<LoginPage>
 
   Future<void> _submit() async {
     if (_loading) return;
+    // Login password membatalkan SSO yang masih menunggu.
+    _ssoAttempt++;
+    _ssoWaiting = false;
     final username = _username.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
@@ -92,9 +95,10 @@ class _LoginPageState extends State<LoginPage>
       });
       if (!mounted) return;
       if (request.loggedIn) {
+        if (AuthEntryScope.of(context) != null) return;
         goTo(
           context,
-          ProfilePage(messages: [FlashMessage.success(response['message'])]),
+          ProfilePage(messages: [FlashMessage.success('${response['message'] ?? 'Berhasil masuk.'}')]),
         );
         return;
       }
@@ -124,11 +128,15 @@ class _LoginPageState extends State<LoginPage>
       if (!mounted || attempt != _ssoAttempt) return;
       if (response == null) return; // dibatalkan
       if (request.loggedIn && response['status'] == true) {
+        if (AuthEntryScope.of(context) != null) return;
         goTo(
           context,
           ProfilePage(
             messages: [
-              FlashMessage(response['level'] ?? 'success', response['message']),
+              FlashMessage(
+                '${response['level'] ?? 'success'}',
+                '${response['message'] ?? 'Berhasil masuk.'}',
+              ),
             ],
           ),
         );
@@ -319,6 +327,8 @@ class _LoginPageState extends State<LoginPage>
   static const _restIcon = 44.0;
 
   Widget _buildForm() {
+    // Tetap ada setelah kembali dari halaman Daftar.
+    final onGuest = widget.onGuest ?? AuthEntryScope.of(context)?.onGuest;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
@@ -492,13 +502,13 @@ class _LoginPageState extends State<LoginPage>
                   ],
                 ),
               ),
-              if (widget.onGuest != null) ...[
+              if (onGuest != null) ...[
                 const SizedBox(height: 18),
                 _stagger(
                   9,
                   Center(
                     child: TextButton.icon(
-                      onPressed: widget.onGuest,
+                      onPressed: onGuest,
                       iconAlignment: IconAlignment.end,
                       icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                       label: const Text('Jelajahi sebagai Tamu'),

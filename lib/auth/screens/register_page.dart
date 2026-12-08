@@ -95,9 +95,14 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  void _backToLogin() {
+    if (!_loading) goTo(context, const LoginPage());
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthPage(
+      onBack: _backToLogin,
       children: [
         const AuthTitle('Daftar', 'Buat akun Bakara dengan email UI kamu.'),
         for (final e in _errors.general) BakaraAlert(FlashMessage.error(e)),
@@ -155,7 +160,7 @@ class _RegisterPageState extends State<RegisterPage> {
         AuthSwitch(
           text: 'Sudah punya akun?',
           link: 'Masuk',
-          onTap: () => goTo(context, const LoginPage()),
+          onTap: _backToLogin,
         ),
         const InfoFooterLinks(),
       ],

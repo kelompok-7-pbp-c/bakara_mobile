@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bakara_mobile/auth/screens/register_page.dart';
 import 'package:bakara_mobile/auth/validators.dart';
+import 'package:bakara_mobile/main.dart';
 import 'package:bakara_mobile/models/profile.dart';
 import 'package:bakara_mobile/profile/screens/edit_profile_page.dart';
 import 'package:bakara_mobile/profile/screens/profile_page.dart';
@@ -90,6 +92,44 @@ void main() {
     expect(find.text('Tidak dapat terhubung ke server Bakara.'), findsOneWidget);
   });
 
+  testWidgets('Edit di web muncul saat tab dibuka lagi, ditarik, dan di form Edit', (tester) async {
+    _size(tester, 360, 800);
+    var name = 'Nama Satu';
+    final request = await _loggedIn((_) async => http.Response(
+        jsonEncode({'status': true, 'profile': {..._profile, 'full_name': name}}), 200));
+    final tab = ValueNotifier(1);
+    await tester.pumpWidget(_app(
+      request,
+      ValueListenableBuilder(
+        valueListenable: tab,
+        builder: (_, index, _) => IndexedStack(index: index, children: [
+          const SizedBox(),
+          Navigator(onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const ProfilePage())),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Satu'), findsOneWidget);
+
+    name = 'Nama Dua';
+    tab.value = 0;
+    await tester.pumpAndSettle();
+    tab.value = 1;
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Dua'), findsOneWidget);
+
+    name = 'Nama Tiga';
+    await tester.fling(find.text('Profil Saya'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Tiga'), findsOneWidget);
+
+    name = 'Nama Empat';
+    await tester.ensureVisible(find.text('Edit Profil'));
+    await tester.tap(find.text('Edit Profil'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Nama Empat'), findsOneWidget);
+  });
+
   testWidgets('Daftar: error muncul setelah berhenti mengetik (debounce)', (tester) async {
     _size(tester, 360, 800);
     final request = await _loggedIn((_) async => http.Response('{}', 200));
@@ -142,5 +182,115 @@ void main() {
     expect(deletes, ['{"confirm":"kesya"}']);
     expect(request.loggedIn, false);
     expect(find.text('Akun kamu sudah dinonaktifkan.'), findsOneWidget);
+  });
+
+  test('Token ditolak (403) mengeluarkan pengguna, 403 bukan pemilik tidak', () async {
+    var detail = 'Kamu bukan pemilik barang ini.';
+    final request = await _loggedIn((_) async => http.Response(jsonEncode({'detail': detail}), 403));
+    expect((await request.delete('/api/v1/barang/1/'))['detail'], detail);
+    expect(request.loggedIn, true);
+    detail = 'Invalid token.';
+    await request.sendMultipart('PATCH', '/api/v1/auth/profile/');
+    expect(request.loggedIn, false);
+  });
+
+  test('Error tanpa isi tidak dianggap sukses, 204 tetap sukses', () async {
+    var code = 502;
+    final request = await _loggedIn((_) async => http.Response('', code));
+    expect((await request.delete('/api/v1/reviews/1/'))['status'], false);
+    code = 204;
+    expect(await request.delete('/api/v1/reviews/1/'), isEmpty);
+  });
+
+  test('Respons akun lama dibuang setelah ganti akun', () async {
+    final slow = Completer<http.Response>();
+    final request = await _loggedIn((r) async => r.url.path.contains('token')
+        ? http.Response(
+            jsonEncode({
+              'status': true,
+              'token': 'baru',
+              'user': {'username': 'budi'},
+              'profile': {..._profile, 'username': 'budi'},
+            }),
+            200)
+        : slow.future);
+    final old = expectLater(request.get('/api/v1/transaksi/'), throwsA(isA<http.ClientException>()));
+    await pumpEventQueue();
+    request.markLoggedOut();
+    String? seen;
+    request.session.addListener(() => seen = request.cachedProfile?['username'] as String?);
+    await request.login('/api/v1/auth/token/', {'username': 'budi', 'password': 'x'});
+    expect(seen, 'budi'); // profil sudah siap saat pendengar sesi dipanggil
+    slow.complete(http.Response('{"detail":"Invalid token."}', 403));
+    await old;
+    expect(request.token, 'baru');
+  });
+
+  test('Username tersedia lagi setelah aplikasi dibuka ulang, walau offline', () async {
+    final request = await _loggedIn((_) async => throw http.ClientException('offline'));
+    await request.restoreSession();
+    expect(request.jsonData['user']['username'], 'kesya');
+  });
+
+  testWidgets('Back Android: Edit Profil ke Profil; sesi habis di tab lain ke Masuk',
+      (tester) async {
+    _size(tester, 400, 900);
+    final request = await _loggedIn((r) async => r.url.path.contains('auth/profile')
+        ? http.Response(jsonEncode({'status': true, 'profile': _profile}), 200)
+        : http.Response('{"barang":[],"transaksi":[],"minat":[]}', 200));
+    await tester.pumpWidget(BakaraApp(request: request, showSplash: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Edit Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simpan'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Simpan'), findsNothing);
+    expect(find.text('Profil Saya'), findsOneWidget);
+
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
+    request.markLoggedOut();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Profil Saya'), findsNothing);
+    expect(find.text('Masuk dengan SSO UI'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Halaman awal: tombol Tamu tetap ada setelah Daftar, login masuk ke aplikasi',
+      (tester) async {
+    _size(tester, 400, 900);
+    SharedPreferences.setMockInitialValues({});
+    final request = BakaraRequest(
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((r) async => r.url.path.endsWith('auth/token/')
+          ? http.Response(jsonEncode({'status': true, 'token': 'abc', 'profile': _profile}), 200)
+          : http.Response('{"barang":[],"transaksi":[],"minat":[]}', 200)),
+    );
+    await request.init();
+    await tester.pumpWidget(BakaraApp(request: request));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Daftar sekarang'));
+    await tester.tap(find.text('Daftar sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email UI'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Jelajahi sebagai Tamu'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'kesya');
+    await tester.enterText(find.byType(TextField).at(1), 'rahasia');
+    await tester.ensureVisible(find.text('Masuk'));
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BakaraShell), findsOneWidget);
+    expect(find.text('Jelajahi sebagai Tamu'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }
