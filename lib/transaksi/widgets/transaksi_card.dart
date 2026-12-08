@@ -13,6 +13,7 @@ class TransaksiCard extends StatelessWidget {
   final Function(String aksi) onAksi;
   final VoidCallback? onRefresh;
   final EdgeInsetsGeometry? margin;
+  final bool isBusy;
 
   const TransaksiCard({
     super.key,
@@ -21,6 +22,7 @@ class TransaksiCard extends StatelessWidget {
     required this.onAksi,
     this.onRefresh,
     this.margin,
+    this.isBusy = false,
   });
 
   Color _getStatusColor(String status) {
@@ -242,7 +244,7 @@ class TransaksiCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             visualDensity: VisualDensity.compact,
                           ),
-                          onPressed: () => onAksi('tolak'),
+                          onPressed: isBusy ? null : () => onAksi('tolak'),
                           child: const Text(
                             'Tolak',
                             style: TextStyle(fontSize: 12),
@@ -256,7 +258,7 @@ class TransaksiCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             visualDensity: VisualDensity.compact,
                           ),
-                          onPressed: () => onAksi('setujui'),
+                          onPressed: isBusy ? null : () => onAksi('setujui'),
                           child: const Text(
                             'Setujui',
                             style: TextStyle(fontSize: 12),
@@ -270,7 +272,7 @@ class TransaksiCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             visualDensity: VisualDensity.compact,
                           ),
-                          onPressed: () => onAksi('selesai'),
+                          onPressed: isBusy ? null : () => onAksi('selesai'),
                           child: const Text(
                             'Selesaikan',
                             style: TextStyle(fontSize: 12),
@@ -284,7 +286,7 @@ class TransaksiCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             visualDensity: VisualDensity.compact,
                           ),
-                          onPressed: () => onAksi('batalkan'),
+                          onPressed: isBusy ? null : () => onAksi('batalkan'),
                           child: const Text(
                             'Batalkan',
                             style: TextStyle(fontSize: 12),
@@ -375,7 +377,7 @@ class TransaksiCard extends StatelessWidget {
       ),
     );
 
-    if (!transaksi.bisaDibatalkan) {
+    if (!transaksi.bisaDibatalkan || isBusy) {
       return cardWidget;
     }
 

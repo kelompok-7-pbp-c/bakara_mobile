@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/api_config.dart';
@@ -17,7 +18,7 @@ class TransaksiFetchResult {
   final bool isFromCache;
 }
 
-// Exception khusus ketika pemanggilan API transaksi gagal
+// Exception khusus ketika pemanggilan API transaksi gagal.
 class TransaksiException implements Exception {
   const TransaksiException(this.message, {this.unauthorized = false});
 
@@ -31,8 +32,20 @@ class TransaksiException implements Exception {
 class TransaksiService {
   TransaksiService._();
 
-  static String _cacheKey(String peran, String status) =>
-      'bakara_cache_trx_${peran}_$status';
+  static String _userScope(String? token) {
+    if (token == null || token.isEmpty) return 'anon';
+    return sha256.convert(utf8.encode(token)).toString().substring(0, 12);
+  }
+
+  static String _cacheKey(String? token, String peran, String status) =>
+      'bakara_cache_trx_${_userScope(token)}_${peran}_$status';
+
+  static bool _isAuthError(String detail) {
+    final lower = detail.toLowerCase();
+    return lower.contains('token') ||
+        lower.contains('authentication') ||
+        lower.contains('credentials');
+  }
 
   // Mengambil daftar transaksi dari DRF menggunakan sesi/token BakaraRequest.
   static Future<List<Transaksi>> fetchTransaksi(
@@ -41,7 +54,8 @@ class TransaksiService {
     String peran = 'semua',
     String search = '',
   }) async {
-    if (!request.loggedIn) {
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
       throw const TransaksiException(
         'Silakan masuk dengan akun Bakara Anda untuk melihat transaksi.',
         unauthorized: true,
@@ -68,7 +82,7 @@ class TransaksiService {
         .get(path)
         .timeout(const Duration(seconds: 10));
 
-    if (response is Map && response.containsKey('transaksi')) {
+    if (response is Map && response['transaksi'] is List) {
       return transaksiFromJson(response);
     }
 
@@ -76,13 +90,13 @@ class TransaksiService {
       return transaksiFromJson(response);
     }
 
-    // DRF mengembalikan {'detail': '...'} saat token tidak valid / kedaluwarsa (401/403)
-    if (response is Map && response.containsKey('detail')) {
+    // DRF mengembalikan {'detail': '...'} saat token tidak valid / kedaluwarsa (401/403).
+    if (response is Map && response['detail'] != null) {
       final detail = response['detail'].toString();
-      if (detail.toLowerCase().contains('token') ||
-          detail.toLowerCase().contains('authentication') ||
-          detail.toLowerCase().contains('credentials')) {
-        request.markLoggedOut();
+      if (_isAuthError(detail)) {
+        if (request.token == usedToken) {
+          request.markLoggedOut();
+        }
         throw const TransaksiException(
           'Sesi telah berakhir. Silakan masuk kembali.',
           unauthorized: true,
@@ -108,8 +122,9 @@ class TransaksiService {
     String peran = 'semua',
     String search = '',
   }) async {
+    final usedToken = request.token;
     final trimmedSearch = search.trim();
-    final key = _cacheKey(peran, status);
+    final key = _cacheKey(usedToken, peran, status);
 
     try {
       final items = await fetchTransaksi(
@@ -119,7 +134,10 @@ class TransaksiService {
         search: trimmedSearch,
       );
 
-      if (trimmedSearch.isEmpty) {
+      // Jangan tulis cache bila user sudah logout atau berganti akun saat request berlangsung.
+      if (trimmedSearch.isEmpty &&
+          request.loggedIn &&
+          request.token == usedToken) {
         try {
           final prefs = await SharedPreferences.getInstance();
           final encoded = json.encode(items.map((e) => e.toJson()).toList());
@@ -129,13 +147,18 @@ class TransaksiService {
 
       return TransaksiFetchResult(items: items, isFromCache: false);
     } on TransaksiException catch (e) {
-      if (e.unauthorized) rethrow;
+      if (e.unauthorized || request.token != usedToken || !request.loggedIn) {
+        rethrow;
+      }
       final cached = await _loadCached(key, trimmedSearch);
       if (cached != null) {
         return TransaksiFetchResult(items: cached, isFromCache: true);
       }
       rethrow;
     } catch (_) {
+      if (request.token != usedToken || !request.loggedIn) {
+        rethrow;
+      }
       final cached = await _loadCached(key, trimmedSearch);
       if (cached != null) {
         return TransaksiFetchResult(items: cached, isFromCache: true);
@@ -175,8 +198,13 @@ class TransaksiService {
     required String transaksiId,
     required String aksi,
   }) async {
-    if (!request.loggedIn) {
-      return {'success': false, 'message': 'Anda belum masuk ke akun Bakara.'};
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
+      return {
+        'success': false,
+        'unauthorized': true,
+        'message': 'Anda belum masuk ke akun Bakara.',
+      };
     }
 
     try {
@@ -192,10 +220,21 @@ class TransaksiService {
         };
       }
 
-      if (response is Map && response.containsKey('detail')) {
+      if (response is Map && response['detail'] != null) {
+        final detail = response['detail'].toString();
+        if (_isAuthError(detail)) {
+          if (request.token == usedToken) {
+            request.markLoggedOut();
+          }
+          return {
+            'success': false,
+            'unauthorized': true,
+            'message': 'Sesi telah berakhir. Silakan masuk kembali.',
+          };
+        }
         return {
           'success': false,
-          'message': response['detail'].toString(),
+          'message': detail,
         };
       }
 

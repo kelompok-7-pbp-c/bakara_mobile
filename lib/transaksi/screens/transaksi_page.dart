@@ -36,6 +36,9 @@ class _TransaksiPageState extends State<TransaksiPage> {
   String _searchQuery = '';
 
   List<Transaksi> _items = const [];
+  final Set<String> _pendingActionIds = {};
+  bool _dialogOpen = false;
+  int _requestSeq = 0;
   bool _isLoading = false;
   bool _isFromCache = false;
   String? _errorMessage;
@@ -68,6 +71,15 @@ class _TransaksiPageState extends State<TransaksiPage> {
   }
 
   @override
+  void didUpdateWidget(covariant TransaksiPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshListenable != widget.refreshListenable) {
+      oldWidget.refreshListenable?.removeListener(_refreshData);
+      widget.refreshListenable?.addListener(_refreshData);
+    }
+  }
+
+  @override
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
@@ -83,6 +95,11 @@ class _TransaksiPageState extends State<TransaksiPage> {
       if (loggedIn) {
         _loadData();
       } else {
+        _requestSeq++;
+        _debounceTimer?.cancel();
+        _searchController.clear();
+        _searchQuery = '';
+        _pendingActionIds.clear();
         setState(() {
           _items = const [];
           _isLoading = false;
@@ -94,8 +111,10 @@ class _TransaksiPageState extends State<TransaksiPage> {
   }
 
   Future<void> _loadData({bool showLoader = true}) async {
-    if (!_request.loggedIn) return;
-    if (showLoader && mounted) {
+    if (!mounted || !_request.loggedIn) return;
+    final seq = ++_requestSeq;
+    final usedToken = _request.token;
+    if (showLoader) {
       setState(() {
         _isLoading = true;
         _errorMessage = null;
@@ -109,7 +128,9 @@ class _TransaksiPageState extends State<TransaksiPage> {
         peran: _selectedPeran,
         search: _searchQuery,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq || _request.token != usedToken) {
+        return;
+      }
       setState(() {
         _items = result.items;
         _isFromCache = result.isFromCache;
@@ -117,7 +138,9 @@ class _TransaksiPageState extends State<TransaksiPage> {
         _isLoading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq || _request.token != usedToken) {
+        return;
+      }
       setState(() {
         _errorMessage = '$e';
         _isFromCache = false;
@@ -203,6 +226,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
   }
 
   Future<void> _handleAksiKonfirmasi(Transaksi item, String aksi) async {
+    if (_dialogOpen || _pendingActionIds.contains(item.id)) return;
     const aksiText = {
       'setujui': 'menyetujui',
       'tolak': 'menolak',
@@ -210,42 +234,48 @@ class _TransaksiPageState extends State<TransaksiPage> {
       'batalkan': 'membatalkan',
     };
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Konfirmasi Aksi',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryNavy,
-          ),
-        ),
-        content: Text(
-          'Apakah kamu yakin ingin ${aksiText[aksi] ?? aksi} transaksi untuk "${item.barangNama}"?',
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textSecondarySlate),
+    _dialogOpen = true;
+    bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'Konfirmasi Aksi',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryNavy,
             ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: aksi == 'tolak' || aksi == 'batalkan'
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFF16A34A),
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, Lanjutkan'),
+          content: Text(
+            'Apakah kamu yakin ingin ${aksiText[aksi] ?? aksi} transaksi untuk "${item.barangNama}"?',
           ),
-        ],
-      ),
-    );
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textSecondarySlate),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: aksi == 'tolak' || aksi == 'batalkan'
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ya, Lanjutkan'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _dialogOpen = false;
+    }
 
     if (confirmed == true && mounted) {
       await _prosesAksi(item, aksi);
@@ -253,11 +283,12 @@ class _TransaksiPageState extends State<TransaksiPage> {
   }
 
   Future<void> _prosesAksi(Transaksi item, String aksi) async {
-    // 1. Optimistic UI: ubah status kartu di layar secara instan
-    final previousItems = List<Transaksi>.from(_items);
+    if (_pendingActionIds.contains(item.id)) return;
+    final usedToken = _request.token;
     final optimisticItem = _applyOptimisticStatus(item, aksi);
 
     setState(() {
+      _pendingActionIds.add(item.id);
       if (_matchesCurrentStatusFilter(optimisticItem.status)) {
         _items = _items
             .map((t) => t.id == item.id ? optimisticItem : t)
@@ -267,47 +298,66 @@ class _TransaksiPageState extends State<TransaksiPage> {
       }
     });
 
-    // 2. Kirim permintaan ke server
-    final result = await TransaksiService.kirimAksi(
-      _request,
-      transaksiId: item.id,
-      aksi: aksi,
-    );
+    try {
+      final result = await TransaksiService.kirimAksi(
+        _request,
+        transaksiId: item.id,
+        aksi: aksi,
+      );
 
-    if (!mounted) return;
+      if (!mounted || _request.token != usedToken) return;
 
-    if (result['success'] == true) {
-      final serverData = result['data'];
-      if (serverData is Transaksi) {
+      if (result['success'] == true) {
+        final serverData = result['data'];
+        if (serverData is Transaksi) {
+          setState(() {
+            if (_matchesCurrentStatusFilter(serverData.status)) {
+              _items = _items
+                  .map((t) => t.id == item.id ? serverData : t)
+                  .toList();
+            } else {
+              _items = _items.where((t) => t.id != item.id).toList();
+            }
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message']?.toString() ?? 'Aksi berhasil.'),
+            backgroundColor: const Color(0xFF16A34A),
+          ),
+        );
+        _loadData(showLoader: false);
+      } else {
+        // Kembalikan hanya item yang gagal jika masih berada di tab/filter yang cocok.
         setState(() {
-          if (_matchesCurrentStatusFilter(serverData.status)) {
-            _items = _items
-                .map((t) => t.id == item.id ? serverData : t)
-                .toList();
+          if (_matchesCurrentStatusFilter(item.status)) {
+            final exists = _items.any((t) => t.id == item.id);
+            if (exists) {
+              _items = _items
+                  .map((t) => t.id == item.id ? item : t)
+                  .toList();
+            } else {
+              _items = [item, ..._items];
+            }
           } else {
             _items = _items.where((t) => t.id != item.id).toList();
           }
         });
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result['message']?.toString() ?? 'Aksi berhasil.'),
-          backgroundColor: const Color(0xFF16A34A),
-        ),
-      );
-      // Sinkronkan cache & data terbaru tanpa memunculkan skeleton
-      _loadData(showLoader: false);
-    } else {
-      // 3. Rollback ke snapshot sebelum optimistic update jika gagal
-      setState(() => _items = previousItems);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['message']?.toString() ?? 'Gagal memproses aksi.',
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result['message']?.toString() ?? 'Gagal memproses aksi.',
+            ),
+            backgroundColor: const Color(0xFFDC2626),
           ),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _pendingActionIds.remove(item.id));
+      } else {
+        _pendingActionIds.remove(item.id);
+      }
     }
   }
 
@@ -414,7 +464,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
 
     return LayoutBuilder(
       key: ValueKey(
-        'trx_list_${_selectedPeran}_${_selectedStatus}_${_searchQuery}_${_items.length}',
+        'trx_list_${_selectedPeran}_${_selectedStatus}_$_searchQuery',
       ),
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -427,7 +477,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
-              mainAxisExtent: 238,
+              mainAxisExtent: 276,
             ),
             itemCount: _items.length,
             itemBuilder: (context, index) => _buildCardItem(
@@ -451,6 +501,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
     return TransaksiCard(
       transaksi: item,
       margin: margin,
+      isBusy: _pendingActionIds.contains(item.id),
       onTap: () {
         TransaksiDetailModal.show(
           context,

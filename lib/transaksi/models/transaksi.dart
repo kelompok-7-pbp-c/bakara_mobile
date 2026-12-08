@@ -1,22 +1,23 @@
 import 'dart:convert';
 
-//mMengubah respons JSON (Map/List/String) dari /api/v1/transaksi/ jadi List<Transaksi>
+// Mengubah respons JSON (Map/List/String) dari /api/v1/transaksi/ jadi List<Transaksi>
 List<Transaksi> transaksiFromJson(dynamic jsonData) {
   List<dynamic> list;
   if (jsonData is String) {
     final parsed = json.decode(jsonData);
-    list = parsed is Map && parsed.containsKey('transaksi')
+    list = parsed is Map && parsed['transaksi'] is List
         ? parsed['transaksi'] as List<dynamic>
-        : (parsed is List ? parsed : []);
-  } else if (jsonData is Map && jsonData.containsKey('transaksi')) {
+        : (parsed is List ? parsed : const []);
+  } else if (jsonData is Map && jsonData['transaksi'] is List) {
     list = jsonData['transaksi'] as List<dynamic>;
   } else if (jsonData is List) {
     list = jsonData;
   } else {
-    list = [];
+    list = const [];
   }
   return list
-      .map((x) => Transaksi.fromJson(Map<String, dynamic>.from(x as Map)))
+      .whereType<Map>()
+      .map((x) => Transaksi.fromJson(Map<String, dynamic>.from(x)))
       .toList();
 }
 
