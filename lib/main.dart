@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import 'auth/app_entry.dart';
 import 'auth/auth_navigation.dart';
 import 'auth/screens/login_page.dart';
 import 'core/theme/app_colors.dart';
@@ -37,9 +38,13 @@ Future<void> main() async {
 
 /// Root widget aplikasi Bakara Mobile.
 class BakaraApp extends StatelessWidget {
-  const BakaraApp({super.key, required this.request});
+  const BakaraApp({super.key, required this.request, this.showSplash = true});
 
   final BakaraRequest request;
+
+  /// Tampilkan splash animasi dan halaman Masuk sebelum aplikasi utama.
+  /// Test widget mematikannya agar langsung ke BakaraShell.
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +60,9 @@ class BakaraApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: _buildTheme(),
         routes: {
-          '/': (context) => const BakaraShell(),
+          '/': (context) => showSplash
+              ? const AppEntry(app: BakaraShell())
+              : const BakaraShell(),
           '/minat-kontak': (context) => const MinatKontakPage(),
           '/tentang': (context) => const TentangPage(),
           '/kebijakan-privasi': (context) => const KebijakanPrivasiPage(),
@@ -171,10 +178,7 @@ class _BakaraShellState extends State<BakaraShell> {
   // Urutan harus sesuai dengan indeks tab di BakaraBottomNav:
   // 0=Home, 1=Katalog, 2=Transaksi, 3=Minat & Kontak, 4=Profile
   List<Widget> get _pages => [
-    HomePage(
-      onNavigateTo: _onTabTapped,
-      refreshListenable: _homeRefresh,
-    ),
+    HomePage(onNavigateTo: _onTabTapped, refreshListenable: _homeRefresh),
     KatalogPage(
       onGoToLogin: () => _onTabTapped(_profileTab),
       refreshListenable: _katalogRefresh,

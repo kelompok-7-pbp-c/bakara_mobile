@@ -35,7 +35,9 @@ Future<BakaraRequest> _request() async {
 /// Buka aplikasi lalu pindah ke tab Profile di bottom nav.
 Future<void> _openProfileTab(WidgetTester tester) async {
   _phone(tester);
-  await tester.pumpWidget(BakaraApp(request: await _request()));
+  await tester.pumpWidget(
+    BakaraApp(request: await _request(), showSplash: false),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text('Profile').last);
   await tester.pumpAndSettle();
@@ -46,26 +48,36 @@ void main() {
     expect(true, isTrue);
   });
 
-  testWidgets('Belum login: tab Profile menampilkan halaman Masuk seperti web', (tester) async {
-    await _openProfileTab(tester);
+  testWidgets(
+    'Belum login: tab Profile menampilkan halaman Masuk seperti web',
+    (tester) async {
+      await _openProfileTab(tester);
 
-    expect(find.text('Selamat datang kembali di Bakara!'), findsOneWidget);
-    expect(find.text('Username atau Email'), findsOneWidget);
-    expect(find.text('Masuk dengan SSO UI'), findsOneWidget);
-    expect(find.text('atau'), findsOneWidget);
-    expect(find.text('Daftar sekarang'), findsOneWidget);
+      expect(find.text('Selamat datang kembali di Bakara!'), findsOneWidget);
+      expect(find.text('Username atau Email'), findsOneWidget);
+      expect(find.text('Masuk dengan SSO UI'), findsOneWidget);
+      expect(find.text('atau'), findsOneWidget);
+      expect(find.text('Daftar sekarang'), findsOneWidget);
 
-    // Form kosong: pesan sama dengan Django.
-    await _tap(tester, find.widgetWithText(BakaraButton, 'Masuk'));
-    expect(find.text('This field is required.'), findsNWidgets(2));
-  });
+      // Form kosong: pesan sama dengan Django.
+      await _tap(tester, find.text('Masuk'));
+      expect(find.text('This field is required.'), findsNWidgets(2));
+    },
+  );
 
-  testWidgets('Daftar: field & teks bantuan sama dengan RegisterForm', (tester) async {
+  testWidgets('Daftar: field & teks bantuan sama dengan RegisterForm', (
+    tester,
+  ) async {
     await _openProfileTab(tester);
     await _tap(tester, find.text('Daftar sekarang'));
 
     expect(find.text('Buat akun Bakara dengan email UI kamu.'), findsOneWidget);
-    for (final label in ['Username', 'Email UI', 'Password', 'Password confirmation']) {
+    for (final label in [
+      'Username',
+      'Email UI',
+      'Password',
+      'Password confirmation',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('Gunakan email @ui.ac.id kamu.'), findsOneWidget);
@@ -74,9 +86,13 @@ void main() {
     expect(find.text('Katalog'), findsWidgets);
   });
 
-  testWidgets('Drawer: tombol Masuk membuka halaman Masuk di tab Profile', (tester) async {
+  testWidgets('Drawer: tombol Masuk membuka halaman Masuk di tab Profile', (
+    tester,
+  ) async {
     _phone(tester);
-    await tester.pumpWidget(BakaraApp(request: await _request()));
+    await tester.pumpWidget(
+      BakaraApp(request: await _request(), showSplash: false),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Menu'));
@@ -86,31 +102,48 @@ void main() {
     expect(find.text('Selamat datang kembali di Bakara!'), findsOneWidget);
   });
 
-  testWidgets('Profil: data, pesan belum lengkap, dan tombol Lengkapi Profil', (tester) async {
+  testWidgets('Profil: data, pesan belum lengkap, dan tombol Lengkapi Profil', (
+    tester,
+  ) async {
     _phone(tester);
     final request = await _request();
     request.jsonData = {
       'profile': {
-        'id': '1', 'username': 'kesya', 'email': 'kesya@ui.ac.id', 'full_name': '',
-        'faculty': 'FASILKOM', 'angkatan': 2025, 'whatsapp': '', 'line_id': '',
-        'photo': null, 'is_complete': false, 'whatsapp_link': '',
+        'id': '1',
+        'username': 'kesya',
+        'email': 'kesya@ui.ac.id',
+        'full_name': '',
+        'faculty': 'FASILKOM',
+        'angkatan': 2025,
+        'whatsapp': '',
+        'line_id': '',
+        'photo': null,
+        'is_complete': false,
+        'whatsapp_link': '',
       },
     };
-    await tester.pumpWidget(MultiProvider(
-      providers: [
-        Provider<BakaraRequest>.value(value: request),
-        Provider<CookieRequest>.value(value: request),
-      ],
-      child: const MaterialApp(
-        home: ProfilePage(messages: [FlashMessage.success('Selamat datang kembali, kesya!')]),
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<BakaraRequest>.value(value: request),
+          Provider<CookieRequest>.value(value: request),
+        ],
+        child: const MaterialApp(
+          home: ProfilePage(
+            messages: [FlashMessage.success('Selamat datang kembali, kesya!')],
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     expect(find.text('Selamat datang kembali, kesya!'), findsOneWidget);
     expect(find.text('Profil Saya'), findsOneWidget);
     expect(find.text('@kesya · kesya@ui.ac.id'), findsOneWidget);
-    expect(find.text('Profil kamu belum lengkap. Yuk lengkapi dulu!'), findsOneWidget);
+    expect(
+      find.text('Profil kamu belum lengkap. Yuk lengkapi dulu!'),
+      findsOneWidget,
+    );
     expect(find.text('Fakultas Ilmu Komputer'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(3)); // nama, WhatsApp, LINE kosong
     expect(find.text('Lengkapi Profil'), findsOneWidget);
@@ -126,9 +159,16 @@ void main() {
     });
     expect(errors.of('email'), ['Email harus menggunakan domain @ui.ac.id.']);
     expect(errors.general, ['Ada yang salah.']);
-    expect(ApiErrors.fromResponse({'status': false, 'message': 'Gagal.'}).general, ['Gagal.']);
-    expect(describeApiError({'detail': 'Authentication credentials were not provided.'}),
-        'Authentication credentials were not provided.');
+    expect(
+      ApiErrors.fromResponse({'status': false, 'message': 'Gagal.'}).general,
+      ['Gagal.'],
+    );
+    expect(
+      describeApiError({
+        'detail': 'Authentication credentials were not provided.',
+      }),
+      'Authentication credentials were not provided.',
+    );
   });
 
   test('Nama fakultas sama dengan pilihan di web', () {
@@ -140,7 +180,9 @@ void main() {
     'Drawer: menampilkan menu Informasi tanpa overflow, buka Tentang Kami, dan CTA ke Katalog',
     (tester) async {
       _phone(tester);
-      await tester.pumpWidget(BakaraApp(request: await _request()));
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Menu'));
@@ -164,28 +206,33 @@ void main() {
     },
   );
 
-  testWidgets('Drawer: membuka halaman Kebijakan Privasi beserta konten utama', (
-    tester,
-  ) async {
-    _phone(tester);
-    await tester.pumpWidget(BakaraApp(request: await _request()));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Drawer: membuka halaman Kebijakan Privasi beserta konten utama',
+    (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Menu'));
-    await tester.pumpAndSettle();
-    await _tap(tester, find.text('Kebijakan Privasi'));
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Kebijakan Privasi'));
 
-    expect(find.text('Informasi Bakara'), findsOneWidget);
-    expect(find.textContaining('30 Oktober 2026'), findsOneWidget);
-    expect(find.text('1. Informasi yang kami gunakan'), findsWidgets);
-    expect(find.text('5. Keamanan dan penyimpanan sesi'), findsOneWidget);
-  });
+      expect(find.text('Informasi Bakara'), findsOneWidget);
+      expect(find.textContaining('30 Oktober 2026'), findsOneWidget);
+      expect(find.text('1. Informasi yang kami gunakan'), findsWidgets);
+      expect(find.text('5. Keamanan dan penyimpanan sesi'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Drawer: membuka halaman Bantuan, expand FAQ, dan navigasi ke halaman Masuk',
     (tester) async {
       _phone(tester);
-      await tester.pumpWidget(BakaraApp(request: await _request()));
+      await tester.pumpWidget(
+        BakaraApp(request: await _request(), showSplash: false),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Menu'));
@@ -194,13 +241,17 @@ void main() {
 
       expect(find.text('Pusat Bantuan Bakara'), findsOneWidget);
       expect(
-        find.text('Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.'),
+        find.text(
+          'Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.',
+        ),
         findsNothing,
       );
 
       await _tap(tester, find.text('Bagaimana cara masuk ke Bakara?'));
       expect(
-        find.text('Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.'),
+        find.text(
+          'Masuk ke Bakara menggunakan Email UI ataupun dengan SSO UI.',
+        ),
         findsOneWidget,
       );
 
