@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../services/bakara_request.dart';
 import '../models/minat.dart';
 import '../services/minat_service.dart';
+import '../utils/whatsapp.dart';
 import '../widgets/minat_card.dart';
 
 /// Halaman Minat & Kontak — tata letaknya mengikuti halaman Transaksi dan
@@ -36,8 +37,11 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   static const _batasMinat = 3;
 
   late BakaraRequest _request;
-  late Future<List<Minat>> _minatSaya;
-  late Future<List<Minat>> _peminatSaya;
+
+  /// Data tab yang sedang dibuka saja. Tab lain dimuat saat dipilih, jadi
+  /// tidak ada Future gagal yang tidak didengarkan siapa pun (mis. offline).
+  late Future<List<Minat>> _future;
+  String? _sessionToken;
   String _selectedPeran = 'pembeli';
   String _selectedStatus = 'semua';
   bool _busy = false;
@@ -60,15 +64,25 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   void initState() {
     super.initState();
     _request = context.read<BakaraRequest>();
-    _request.session.addListener(_reload);
+    _sessionToken = _request.token;
+    _request.session.addListener(_onSessionChanged);
     widget.refreshListenable?.addListener(_reload);
     _load();
   }
 
   @override
+  void didUpdateWidget(covariant MinatKontakPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshListenable != widget.refreshListenable) {
+      oldWidget.refreshListenable?.removeListener(_reload);
+      widget.refreshListenable?.addListener(_reload);
+    }
+  }
+
+  @override
   void dispose() {
     widget.refreshListenable?.removeListener(_reload);
-    _request.session.removeListener(_reload);
+    _request.session.removeListener(_onSessionChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -77,23 +91,47 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
     if (mounted) setState(_load);
   }
 
-  void _load() {
-    if (!_request.loggedIn) {
-      _minatSaya = Future.value(const []);
-      _peminatSaya = Future.value(const []);
-      return;
-    }
-    _minatSaya = MinatService.fetch(_request, 'pembeli');
-    _peminatSaya = MinatService.fetch(_request, 'penjual');
+  /// Login, logout, atau ganti akun: filter & pencarian akun lama dibuang.
+  void _onSessionChanged() {
+    if (!mounted) return;
+    final token = _request.token;
+    final gantiAkun = token != _sessionToken;
+    _sessionToken = token;
+    setState(() {
+      if (gantiAkun) {
+        _selectedPeran = 'pembeli';
+        _selectedStatus = 'semua';
+        _searchQuery = '';
+        _searchController.clear();
+      }
+      _load();
+    });
   }
 
-  Future<List<Minat>> get _activeFuture =>
-      _selectedPeran == 'pembeli' ? _minatSaya : _peminatSaya;
+  void _load() {
+    final future = _request.loggedIn
+        ? MinatService.fetch(_request, _selectedPeran)
+        : Future.value(const <Minat>[]);
+    // Saat offline request bisa gagal sebelum FutureBuilder sempat berlangganan
+    // (frame berikutnya). Tandai error-nya sudah ditangani; FutureBuilder tetap
+    // menerima error yang sama dan menampilkannya.
+    future.then<void>((_) {}, onError: (Object _) {});
+    _future = future;
+  }
+
+  void _pilihPeran(String peran) {
+    if (peran == _selectedPeran) return;
+    setState(() {
+      _selectedPeran = peran;
+      _load();
+    });
+  }
 
   Future<void> _refresh() async {
+    if (!mounted) return;
     setState(_load);
     try {
-      await Future.wait([_minatSaya, _peminatSaya]);
+      await _future;
     } catch (_) {
       // Error ditampilkan oleh FutureBuilder.
     }
@@ -126,6 +164,25 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
   }
 
   Future<void> _handleAksi(Minat minat, {required bool proses}) async {
+    // Kunci sebelum dialog dibuka agar ketukan ganda tidak menumpuk dialog.
+    if (_busy) return;
+    setState(() => _busy = true);
+    var dikirim = false;
+    try {
+      dikirim = await _jalankanAksi(minat, proses: proses);
+    } finally {
+      // Status di server bisa berubah apa pun hasilnya: muat ulang agar tombol sesuai.
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (dikirim) _load();
+        });
+      }
+    }
+  }
+
+  /// Mengembalikan true bila permintaan sempat dikirim ke server.
+  Future<bool> _jalankanAksi(Minat minat, {required bool proses}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -164,9 +221,8 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted) return false;
 
-    setState(() => _busy = true);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Memproses permintaan ke server...'),
@@ -179,7 +235,7 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
       } else {
         await MinatService.batalkan(_request, minat.id);
       }
-      if (!mounted) return;
+      if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -190,45 +246,58 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
           backgroundColor: const Color(0xFF16A34A),
         ),
       );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_aksiError(error, proses: proses)),
-          backgroundColor: const Color(0xFFDC2626),
-          duration: const Duration(seconds: 6),
-        ),
-      );
-    } finally {
-      // Status di server bisa berubah apa pun hasilnya: muat ulang agar tombol sesuai.
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _load();
-        });
+    } on MinatException catch (error) {
+      if (!mounted) return true;
+      if (error.unauthorized) {
+        _sesiBerakhir();
+      } else {
+        _tampilkanGagal(_aksiError(error, proses: proses));
       }
+    } catch (error) {
+      if (mounted) _tampilkanGagal(_aksiError(error, proses: proses));
     }
+    return true;
+  }
+
+  void _tampilkanGagal(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFDC2626),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+
+  /// Token ditolak server: pengguna sudah dikeluarkan, arahkan ke halaman masuk.
+  void _sesiBerakhir() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(MinatService.pesanSesiBerakhir),
+        backgroundColor: Color(0xFFDC2626),
+      ),
+    );
+    widget.onGoToLogin?.call();
   }
 
   Future<void> _openWhatsapp(Minat minat) async {
-    final link = minat.whatsappLink;
-    if (link.isNotEmpty) {
-      final uri = Uri.tryParse(link);
-      if (uri != null &&
-          await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        return;
+    final uris = whatsappUris(link: minat.whatsappLink, nomor: minat.whatsapp);
+    for (final uri in uris) {
+      try {
+        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      } catch (_) {
+        // Tidak ada aplikasi yang bisa membuka link ini: coba alamat berikutnya.
       }
-    }
-    if (minat.whatsapp.isNotEmpty) {
-      final digits = minat.whatsapp
-          .replaceAll(RegExp(r'[^0-9+]'), '')
-          .replaceFirst('+', '');
-      final uri = Uri.parse('https://wa.me/$digits');
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Tidak bisa membuka WhatsApp.')),
+      SnackBar(
+        content: Text(
+          uris.isEmpty
+              ? 'Nomor WhatsApp kontak ini belum tersedia.'
+              : 'Tidak bisa membuka WhatsApp.',
+        ),
+      ),
     );
   }
 
@@ -293,7 +362,7 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
                   onRefresh: _refresh,
                   color: AppColors.primaryNavy,
                   child: FutureBuilder<List<Minat>>(
-                    future: _activeFuture,
+                    future: _future,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return const Center(
@@ -430,7 +499,7 @@ class _MinatKontakPageState extends State<MinatKontakPage> {
                     child: GestureDetector(
                       onTap: () {
                         if (!isSelected) {
-                          setState(() => _selectedPeran = tab['value']!);
+                          _pilihPeran(tab['value']!);
                         }
                       },
                       child: AnimatedContainer(
