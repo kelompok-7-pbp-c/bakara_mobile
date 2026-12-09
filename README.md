@@ -82,13 +82,12 @@ Karena situs web Bakara (PTS) dan aplikasi Bakara Mobile mengakses *endpoint* se
 https://www.figma.com/design/pU7PzvdlefcBJJkBS5NqQB/BAKARA?node-id=192-157&p=ft=03hpNDBV1vd8m9Sf-0
 
 ## 8. Tautan Rilis Aplikasi (Android APK)
-- **Halaman Rilis Terbaru (GitHub Releases):** https://github.com/kelompok-7-pbp-c/bakara_mobile/releases/latest
-- **Unduh Langsung APK (`v1.0.0`):** https://github.com/kelompok-7-pbp-c/bakara_mobile/releases/download/v1.0.0/bakara-mobile-v1.0.0.apk
+- **Unduh Aplikasi (GitHub Releases):** https://github.com/kelompok-7-pbp-c/bakara_mobile/releases
 - **Server *Backend* (PWS):** https://darrel-rifathir-bakara.pws.cs.ui.ac.id
 
 ### Cara Instalasi
-1. **Pada Perangkat Android:** Unduh file `bakara-mobile-v1.0.0.apk` melalui tautan di atas, buka file APK tersebut (aktifkan izin *Install unknown apps* apabila diminta), lalu ketuk **Install**.
-2. **Pada Emulator Android Studio:** Jalankan emulator Android, kemudian tarik (*drag & drop*) file `bakara-mobile-v1.0.0.apk` ke layar emulator atau jalankan perintah `adb install -r bakara-mobile-v1.0.0.apk`.
+1. **Pada Perangkat Android:** Buka tautan **GitHub Releases** di atas, unduh file `.apk` pada rilis terbaru (di bagian *Assets*), buka file APK tersebut (aktifkan izin *Install unknown apps* apabila diminta), lalu ketuk **Install**.
+2. **Pada Emulator Android Studio:** Jalankan emulator Android, kemudian tarik (*drag & drop*) file `.apk` yang telah diunduh ke layar emulator atau jalankan perintah `adb install -r <nama-file>.apk`.
 
 ## 9. Tautan Video Promosi / Demo Aplikasi
 https://youtu.be/oDfFV8czapk?si=6X7WbvV6XCGJD5Ot
