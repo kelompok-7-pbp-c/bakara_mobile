@@ -4,6 +4,7 @@ import '../core/theme/app_colors.dart';
 import '../info/screens/bantuan_page.dart';
 import '../info/screens/kebijakan_privasi_page.dart';
 import '../info/screens/tentang_page.dart';
+import '../review/screens/my_reviews_page.dart';
 
 // Drawer navigasi utama Bakara Mobile.
 
@@ -94,6 +95,21 @@ class BakaraDrawer extends StatelessWidget {
                     onTap: () {
                       Navigator.pop(context);
                       onNavigateTo(3);
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.star_outline_rounded,
+                    activeIcon: Icons.star_rounded,
+                    label: 'Rating & Ulasan',
+                    isSelected: false,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MyReviewsPage(),
+                        ),
+                      );
                     },
                   ),
                   _DrawerItem(
