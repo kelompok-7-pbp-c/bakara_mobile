@@ -72,19 +72,29 @@ class ProfileAvatar extends StatelessWidget {
             color: BakaraColors.surface,
           )),
     );
+    // Foto mengisi seluruh lingkaran; garis emas digambar di atasnya
+    // (foregroundDecoration) supaya tidak ada celah di antara foto dan garis.
     return Container(
       width: size,
       height: size,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: BakaraColors.primary,
-        border: goldBorder ? Border.all(color: BakaraColors.accentGold, width: 3) : null,
+      foregroundDecoration: goldBorder
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: BakaraColors.accentGold, width: 3),
+            )
+          : null,
+      child: ClipOval(
+        child: ColoredBox(
+          color: BakaraColors.primary,
+          child: trimmedUrl.isEmpty
+              ? fallback
+              : Image.network(trimmedUrl,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback),
+        ),
       ),
-      child: trimmedUrl.isEmpty
-          ? fallback
-          : Image.network(trimmedUrl,
-              fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
     );
   }
 }
