@@ -6,14 +6,34 @@ import '../screens/bantuan_page.dart';
 import '../screens/kebijakan_privasi_page.dart';
 import '../screens/tentang_page.dart';
 
-/// Linked footer cepat ke halaman informasi 
+/// Linked footer cepat ke halaman informasi
 class InfoFooterLinks extends StatelessWidget {
   const InfoFooterLinks({super.key});
 
-  void _open(BuildContext context, Widget Function(ValueChanged<int>?) builder) {
-    final onNavigateToTab = BakaraShell.tabNavigatorOf(context);
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => builder(onNavigateToTab)),
+  void _open(BuildContext context, Widget Function(ValueChanged<int>) builder) {
+    final shellTabNav = BakaraShell.tabNavigatorOf(context);
+    final rootNav = Navigator.of(context, rootNavigator: true);
+
+    void handleNavigateToTab(int tabIndex) {
+      if (shellTabNav != null) {
+        shellTabNav(tabIndex);
+        return;
+      }
+      // Jika dibuka dari LoginPage awal (AppEntry) sebelum BakaraShell ada:
+      if (tabIndex == 4) {
+        if (rootNav.canPop()) rootNav.pop();
+        return;
+      }
+      rootNav.pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => BakaraShell(initialIndex: tabIndex),
+        ),
+        (_) => false,
+      );
+    }
+
+    rootNav.push(
+      MaterialPageRoute(builder: (_) => builder(handleNavigateToTab)),
     );
   }
 

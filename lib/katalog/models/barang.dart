@@ -1,21 +1,22 @@
 import 'dart:convert';
 
 List<Barang> barangFromJson(dynamic jsonData) {
-  List<dynamic> list;
+  List<dynamic> list = const [];
   if (jsonData is String) {
     final parsed = json.decode(jsonData);
-    list = parsed is Map && parsed.containsKey('barang')
-        ? parsed['barang'] as List<dynamic>
-        : (parsed is List ? parsed : []);
-  } else if (jsonData is Map && jsonData.containsKey('barang')) {
+    if (parsed is Map && parsed['barang'] is List) {
+      list = parsed['barang'] as List<dynamic>;
+    } else if (parsed is List) {
+      list = parsed;
+    }
+  } else if (jsonData is Map && jsonData['barang'] is List) {
     list = jsonData['barang'] as List<dynamic>;
   } else if (jsonData is List) {
     list = jsonData;
-  } else {
-    list = [];
   }
   return list
-      .map((x) => Barang.fromJson(Map<String, dynamic>.from(x as Map)))
+      .whereType()
+      .map((x) => Barang.fromJson(Map<String, dynamic>.from(x)))
       .toList();
 }
 

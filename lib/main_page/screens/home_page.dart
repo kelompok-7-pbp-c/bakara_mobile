@@ -32,6 +32,7 @@ class _HomePageState extends State<HomePage> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounceTimer;
   String _searchQuery = '';
+  bool _isMutating = false;
 
   @override
   void initState() {
@@ -43,6 +44,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshListenable != widget.refreshListenable) {
+      oldWidget.refreshListenable?.removeListener(_refreshData);
+      widget.refreshListenable?.addListener(_refreshData);
+    }
+  }
+
+  @override
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
@@ -51,12 +61,11 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  String? get _currentUsername {
-    final user = _request.jsonData['user'];
-    if (user is Map) {
-      return user['username']?.toString();
-    }
-    return null;
+  String? get _currentUsername => _request.currentUsername;
+
+  void _syncPendingSearch() {
+    _debounceTimer?.cancel();
+    _searchQuery = _searchController.text.trim();
   }
 
   Future<List<Barang>> _loadData() {
@@ -69,6 +78,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _refreshData() async {
     if (!mounted) return;
+    _syncPendingSearch();
     final future = _loadData();
     setState(() {
       _futureBarang = future;
@@ -102,10 +112,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleTandaiMinat(Barang item) async {
+    if (_isMutating) return;
     if (!_request.loggedIn) {
       widget.onNavigateTo(4);
       return;
     }
+    _isMutating = true;
     try {
       await KatalogService.tandaiMinat(_request, item.id);
       if (!mounted) return;
@@ -135,58 +147,76 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
+    } finally {
+      _isMutating = false;
     }
   }
 
   Future<void> _openEdit(Barang item) async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => BarangFormPage(barang: item)),
-    );
-    if (saved == true && mounted) {
-      await _refreshData();
+    if (_isMutating) return;
+    _isMutating = true;
+    try {
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BarangFormPage(
+            barang: item,
+            onGoToLogin: () => widget.onNavigateTo(4),
+          ),
+        ),
+      );
+      if (saved == true && mounted) {
+        await _refreshData();
+      }
+    } finally {
+      _isMutating = false;
     }
   }
 
   Future<void> _handleDelete(Barang item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Hapus Barang',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryNavy,
-          ),
-        ),
-        content: Text(
-          'Apakah kamu yakin ingin menghapus "${item.nama}" dari katalog?',
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textSecondarySlate),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
+    if (_isMutating) return;
+    _isMutating = true;
 
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'Hapus Barang',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryNavy,
+            ),
+          ),
+          content: Text(
+            'Apakah kamu yakin ingin menghapus "${item.nama}" dari katalog?',
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textSecondarySlate),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !mounted) return;
+
       await KatalogService.deleteBarang(_request, item.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -196,6 +226,15 @@ class _HomePageState extends State<HomePage> {
         ),
       );
       await _refreshData();
+    } on KatalogApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      if (e.unauthorized) widget.onNavigateTo(4);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -204,6 +243,8 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
+    } finally {
+      _isMutating = false;
     }
   }
 

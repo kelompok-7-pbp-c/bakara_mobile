@@ -37,6 +37,7 @@ class _KatalogPageState extends State<KatalogPage> {
   String _selectedJenis = 'semua';
   String _selectedKategori = 'semua';
   String _selectedSort = '-dibuat_pada';
+  bool _isMutating = false;
 
   static const List<KatalogOption> _jenisTabs = [
     KatalogOption(value: 'semua', label: 'Semua'),
@@ -63,6 +64,15 @@ class _KatalogPageState extends State<KatalogPage> {
   }
 
   @override
+  void didUpdateWidget(covariant KatalogPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshListenable != widget.refreshListenable) {
+      oldWidget.refreshListenable?.removeListener(_refreshData);
+      widget.refreshListenable?.addListener(_refreshData);
+    }
+  }
+
+  @override
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
@@ -71,12 +81,11 @@ class _KatalogPageState extends State<KatalogPage> {
     super.dispose();
   }
 
-  String? get _currentUsername {
-    final user = _request.jsonData['user'];
-    if (user is Map) {
-      return user['username']?.toString();
-    }
-    return null;
+  String? get _currentUsername => _request.currentUsername;
+
+  void _syncPendingSearch() {
+    _debounceTimer?.cancel();
+    _searchQuery = _searchController.text.trim();
   }
 
   Future<List<Barang>> _loadData() {
@@ -91,6 +100,7 @@ class _KatalogPageState extends State<KatalogPage> {
 
   Future<void> _refreshData() async {
     if (!mounted) return;
+    _syncPendingSearch();
     final future = _loadData();
     setState(() {
       _futureBarang = future;
@@ -139,30 +149,44 @@ class _KatalogPageState extends State<KatalogPage> {
   }
 
   Future<void> _openForm({Barang? barang}) async {
+    if (_isMutating) return;
     if (!_request.loggedIn) {
       _requireLoginNotice(
-          'Silakan masuk terlebih dahulu untuk mengunggah barang.');
+        'Silakan masuk terlebih dahulu untuk mengunggah barang.',
+      );
       widget.onGoToLogin?.call();
       return;
     }
 
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => BarangFormPage(barang: barang)),
-    );
+    _isMutating = true;
+    try {
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BarangFormPage(
+            barang: barang,
+            onGoToLogin: widget.onGoToLogin,
+          ),
+        ),
+      );
 
-    if (saved == true && mounted) {
-      await _refreshData();
+      if (saved == true && mounted) {
+        await _refreshData();
+      }
+    } finally {
+      _isMutating = false;
     }
   }
 
   Future<void> _handleTandaiMinat(Barang item) async {
+    if (_isMutating) return;
     if (!_request.loggedIn) {
       _requireLoginNotice('Silakan masuk untuk menandai minat pada barang.');
       widget.onGoToLogin?.call();
       return;
     }
 
+    _isMutating = true;
     try {
       await KatalogService.tandaiMinat(_request, item.id);
       if (!mounted) return;
@@ -194,48 +218,55 @@ class _KatalogPageState extends State<KatalogPage> {
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
+    } finally {
+      _isMutating = false;
     }
   }
 
   Future<void> _handleDelete(Barang item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Hapus Barang',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryNavy,
-          ),
-        ),
-        content: Text(
-          'Apakah kamu yakin ingin menghapus "${item.nama}" dari katalog?',
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: AppColors.textSecondarySlate),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
+    if (_isMutating) return;
+    _isMutating = true;
 
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text(
+            'Hapus Barang',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryNavy,
+            ),
+          ),
+          content: Text(
+            'Apakah kamu yakin ingin menghapus "${item.nama}" dari katalog?',
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'Batal',
+                style: TextStyle(color: AppColors.textSecondarySlate),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !mounted) return;
+
       await KatalogService.deleteBarang(_request, item.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -253,6 +284,9 @@ class _KatalogPageState extends State<KatalogPage> {
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
+      if (e.unauthorized) {
+        widget.onGoToLogin?.call();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -261,6 +295,8 @@ class _KatalogPageState extends State<KatalogPage> {
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
+    } finally {
+      _isMutating = false;
     }
   }
 
@@ -288,6 +324,7 @@ class _KatalogPageState extends State<KatalogPage> {
             tooltip: 'Urutkan',
             initialValue: _selectedSort,
             onSelected: (value) {
+              _syncPendingSearch();
               setState(() {
                 _selectedSort = value;
                 _futureBarang = _loadData();
@@ -303,7 +340,10 @@ class _KatalogPageState extends State<KatalogPage> {
                 .toList(),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primaryNavy),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: AppColors.primaryNavy,
+            ),
             tooltip: 'Segarkan',
             onPressed: _refreshData,
           ),
@@ -456,6 +496,7 @@ class _KatalogPageState extends State<KatalogPage> {
                     child: GestureDetector(
                       onTap: () {
                         if (!isSelected) {
+                          _syncPendingSearch();
                           setState(() {
                             _selectedJenis = tab.value;
                             _futureBarang = _loadData();
@@ -526,6 +567,7 @@ class _KatalogPageState extends State<KatalogPage> {
                     ),
                     onSelected: (selected) {
                       if (selected) {
+                        _syncPendingSearch();
                         setState(() {
                           _selectedKategori = chip.value;
                           _futureBarang = _loadData();

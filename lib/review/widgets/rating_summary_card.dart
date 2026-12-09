@@ -23,6 +23,63 @@ class RatingSummaryCard extends StatelessWidget {
     return total / reviews.length;
   }
 
+  int _countForStar(int star) =>
+      reviews.where((r) => r.rating == star).length;
+
+  Widget _buildDistributionBars() {
+    final total = reviews.length;
+    return Column(
+      children: [
+        for (var star = 5; star >= 1; star--) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '$star★',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: total == 0 ? 0 : _countForStar(star) / total,
+                      minHeight: 7,
+                      backgroundColor: AppColors.backgroundWhite,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColors.accentYellow,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 24,
+                  child: Text(
+                    '${_countForStar(star)}',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondarySlate,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final avg = _averageRating;
@@ -44,35 +101,41 @@ class RatingSummaryCard extends StatelessWidget {
                     color: AppColors.accentYellow.withAlpha(90),
                   ),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Text(
-                      avg.toStringAsFixed(1),
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.primaryNavy,
-                        height: 1,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          RatingStars(rating: avg.round(), size: 20),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Dari ${reviews.length} ulasan',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondarySlate,
-                            ),
+                    Row(
+                      children: [
+                        Text(
+                          avg.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primaryNavy,
+                            height: 1,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RatingStars(rating: avg.round(), size: 20),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Dari ${reviews.length} ulasan',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondarySlate,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 10),
+                    _buildDistributionBars(),
                   ],
                 ),
               ),

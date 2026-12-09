@@ -48,11 +48,14 @@ class KatalogService {
     KatalogOption(value: 'layak_pakai', label: 'Layak Pakai (bekas, tapi oke)'),
   ];
 
-  static bool _isAuthError(String message) {
+  static bool _isUnauthorized(dynamic response, String message) {
+    if (response is Map && response['status_code'] == 401) {
+      return true;
+    }
     final lower = message.toLowerCase();
-    return lower.contains('token') ||
-        lower.contains('authentication') ||
-        lower.contains('credentials');
+    return lower.contains('invalid token') ||
+        lower.contains('authentication credentials') ||
+        lower.contains('token');
   }
 
   static String _extractErrorMessage(dynamic response, String fallback) {
@@ -71,13 +74,15 @@ class KatalogService {
         response['errors'] is Map ? response['errors'] as Map : response;
 
     for (final entry in source.entries) {
-      if (entry.key == 'status') {
+      if (entry.key == 'status' || entry.key == 'status_code') {
         continue;
       }
       final dynamic value = entry.value;
       if (value is List) {
         for (final item in value) {
-          messages.add(item.toString());
+          if (item != null) {
+            messages.add(item.toString());
+          }
         }
       } else if (value != null) {
         messages.add(value.toString());
@@ -90,11 +95,14 @@ class KatalogService {
   static Never _throwApiError(
     BakaraRequest request,
     dynamic response,
-    String fallback,
-  ) {
+    String fallback, {
+    String? usedToken,
+  }) {
     final message = _extractErrorMessage(response, fallback);
-    if (_isAuthError(message)) {
-      request.markLoggedOut();
+    if (_isUnauthorized(response, message)) {
+      if (usedToken != null && request.token == usedToken) {
+        request.markLoggedOut();
+      }
       throw const KatalogApiException(
         'Sesi telah berakhir. Silakan masuk kembali.',
         unauthorized: true,
@@ -134,26 +142,22 @@ class KatalogService {
       queryParameters: queryParams.isEmpty ? null : queryParams,
     ).toString();
 
-    var response =
+    final usedToken = request.token;
+    final response =
         await request.get(path).timeout(const Duration(seconds: 10));
-
-    // Jika token tersimpan sudah kedaluwarsa/dicabut, bersihkan sesi dan muat ulang sebagai publik
-    if (response is Map &&
-        response.containsKey('detail') &&
-        _isAuthError(response['detail'].toString()) &&
-        request.loggedIn) {
-      request.markLoggedOut();
-      response =
-          await request.get(path).timeout(const Duration(seconds: 10));
-    }
 
     if (response is List) {
       return barangFromJson(response);
     }
-    if (response is Map && response.containsKey('barang')) {
+    if (response is Map && response['barang'] is List) {
       return barangFromJson(response);
     }
-    _throwApiError(request, response, 'Gagal memuat daftar katalog.');
+    _throwApiError(
+      request,
+      response,
+      'Gagal memuat daftar katalog.',
+      usedToken: usedToken,
+    );
   }
 
   /// POST `/api/v1/barang/` — Menambah barang baru (wajib login, multipart foto).
@@ -163,7 +167,8 @@ class KatalogService {
     required String filename,
     required List<int> fileBytes,
   }) async {
-    if (!request.loggedIn) {
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
       throw const KatalogApiException(
         'Silakan masuk terlebih dahulu.',
         unauthorized: true,
@@ -182,7 +187,12 @@ class KatalogService {
     if (response is Map && response.containsKey('id')) {
       return Barang.fromJson(Map<String, dynamic>.from(response));
     }
-    _throwApiError(request, response, 'Gagal mengunggah barang.');
+    _throwApiError(
+      request,
+      response,
+      'Gagal mengunggah barang.',
+      usedToken: usedToken,
+    );
   }
 
   /// PATCH `/api/v1/barang/<id>/` — Mengubah data barang milik sendiri.
@@ -193,7 +203,8 @@ class KatalogService {
     String? filename,
     List<int>? fileBytes,
   }) async {
-    if (!request.loggedIn) {
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
       throw const KatalogApiException(
         'Silakan masuk terlebih dahulu.',
         unauthorized: true,
@@ -227,7 +238,12 @@ class KatalogService {
     if (response is Map && response.containsKey('id')) {
       return Barang.fromJson(Map<String, dynamic>.from(response));
     }
-    _throwApiError(request, response, 'Gagal memperbarui barang.');
+    _throwApiError(
+      request,
+      response,
+      'Gagal memperbarui barang.',
+      usedToken: usedToken,
+    );
   }
 
   /// DELETE `/api/v1/barang/<id>/` — Menghapus barang milik sendiri.
@@ -235,7 +251,8 @@ class KatalogService {
     BakaraRequest request,
     String barangId,
   ) async {
-    if (!request.loggedIn) {
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
       throw const KatalogApiException(
         'Silakan masuk terlebih dahulu.',
         unauthorized: true,
@@ -247,7 +264,12 @@ class KatalogService {
         .timeout(const Duration(seconds: 10));
 
     if (response is Map && response.isNotEmpty) {
-      _throwApiError(request, response, 'Gagal menghapus barang.');
+      _throwApiError(
+        request,
+        response,
+        'Gagal menghapus barang.',
+        usedToken: usedToken,
+      );
     }
   }
 
@@ -256,7 +278,8 @@ class KatalogService {
     BakaraRequest request,
     String barangId,
   ) async {
-    if (!request.loggedIn) {
+    final usedToken = request.token;
+    if (!request.loggedIn || usedToken == null) {
       throw const KatalogApiException(
         'Silakan masuk untuk menandai minat.',
         unauthorized: true,
@@ -270,6 +293,11 @@ class KatalogService {
     if (response is Map && response.containsKey('id')) {
       return;
     }
-    _throwApiError(request, response, 'Gagal menandai minat.');
+    _throwApiError(
+      request,
+      response,
+      'Gagal menandai minat.',
+      usedToken: usedToken,
+    );
   }
 }
