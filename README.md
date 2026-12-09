@@ -120,4 +120,8 @@ Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam pro
 - *(Akan dilengkapi oleh anggota terkait.)*
 
 ### Nurul Zakyah Ovi — Modul Rating & Ulasan
-- *(Akan dilengkapi oleh anggota terkait.)*
+- **Alat yang Digunakan:** Google Antigravity
+- **Bagian yang Dibantu AI:** Perancangan planning pengerjaan modul Rating & Ulasan, penulisan code pada halaman ulasan,serta identifikasi dan penyesuaian bug selama proses pengembangan.
+- **Strategi *Prompt*:** Meminta AI menyusun rencana langkah pengerjaan (planning) terlebih dahulu sebagai acuan sebelum menulis atau mengubah kode sendiri, serta meminta bantuan analisis saat menemukan bug pada alur fitur.
+- **Keterbatasan AI:** Solusi perbaikan bug yang disarankan AI tidak selalu langsung tepat sasaran dan terkadang memengaruhi bagian kode lain, sehingga tetap memerlukan pengecekan serta pengujian ulang secara manual dan code yang diberikan tidak selalu sesuai  untuk menyesuaikan bagian mobile dan web.
+
