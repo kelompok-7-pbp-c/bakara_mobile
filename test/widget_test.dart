@@ -188,6 +188,17 @@ void main() {
       await tester.tap(find.byTooltip('Menu'));
       await tester.pumpAndSettle();
 
+      final drawerScrollable = find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Kebijakan Privasi'),
+        120,
+        scrollable: drawerScrollable,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('INFORMASI'), findsOneWidget);
       expect(find.text('Bantuan'), findsOneWidget);
       expect(find.text('Tentang Kami'), findsOneWidget);
@@ -216,6 +227,15 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Kebijakan Privasi'),
+        120,
+        scrollable: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(Scrollable),
+        ),
+      );
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Kebijakan Privasi'));
 
