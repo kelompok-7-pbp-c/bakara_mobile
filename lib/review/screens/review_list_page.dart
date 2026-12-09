@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/bakara_request.dart';
 import '../../transaksi/models/transaksi.dart';
+import '../../widgets/bakara_app_bar.dart';
 import '../models/review.dart';
 import '../services/review_service.dart';
 import '../widgets/rating_summary_card.dart';
@@ -259,42 +260,42 @@ class _ReviewListPageState extends State<ReviewListPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.backgroundLight,
-        appBar: AppBar(
-          backgroundColor: AppColors.backgroundWhite,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: true,
-          iconTheme: const IconThemeData(color: AppColors.primaryNavy),
-          leading: canPop
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.pop(context, _hasChanged),
-                )
-              : null,
-          title: Text(
-            _pageTitle,
-            style: const TextStyle(
-              color: AppColors.primaryNavy,
-              fontWeight: FontWeight.w800,
-              fontSize: 20,
-            ),
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(
-                Icons.refresh_rounded,
-                color: AppColors.primaryNavy,
-              ),
-              tooltip: 'Segarkan',
-              onPressed: _isMutating
-                  ? null
-                  : () => _refresh(refreshSummary: true),
-            ),
-          ],
+        appBar: BakaraAppBar(
+          showBackButton: canPop,
+          onBack: () => Navigator.pop(context, _hasChanged),
+          onReviewSubmitted: () => _refresh(refreshSummary: true),
         ),
         body: Column(
           children: [
+            Container(
+              color: AppColors.backgroundWhite,
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _pageTitle,
+                      style: const TextStyle(
+                        color: AppColors.primaryNavy,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.primaryNavy,
+                    ),
+                    tooltip: 'Segarkan',
+                    onPressed: _isMutating
+                        ? null
+                        : () => _refresh(refreshSummary: true),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.borderLight),
             if (widget.transaksi != null) ...[
               _buildTransaksiHeader(widget.transaksi!),
               const Padding(
