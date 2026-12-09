@@ -165,7 +165,7 @@ class RatingSummaryCard extends StatelessWidget {
             ],
           ),
         ),
-      ],
+    ],
     );
   }
 
