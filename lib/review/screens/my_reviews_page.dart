@@ -199,12 +199,14 @@ class _MyReviewsPageState extends State<MyReviewsPage>
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
                   child: Row(
                     children: [
+                      const SizedBox(width: 48),
                       const Expanded(
                         child: Text(
                           'Rating & Ulasan',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             color: AppColors.primaryNavy,
                             fontWeight: FontWeight.w800,

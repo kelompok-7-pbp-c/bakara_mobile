@@ -269,12 +269,14 @@ class _ReviewListPageState extends State<ReviewListPage> {
           children: [
             Container(
               color: AppColors.backgroundWhite,
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
               child: Row(
                 children: [
+                  const SizedBox(width: 48),
                   Expanded(
                     child: Text(
                       _pageTitle,
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.primaryNavy,
                         fontWeight: FontWeight.w800,
