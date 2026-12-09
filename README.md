@@ -117,7 +117,18 @@ Dokumentasi penggunaan asisten kecerdasan buatan (AI) oleh anggota tim dalam pro
 - **Keterbatasan AI:** Rancangan awal memakai *cookie* dan CSRF lalu diganti token setelah uji coba tim. Kode SSO versi awal bergantung pada `SECRET_KEY` yang ada di repositori publik sehingga bisa dipalsukan; sekarang memakai kode acak yang disimpan di basis data.
 
 ### Faatir Wibowo Rachmad — Modul Minat
-- *(Akan dilengkapi oleh anggota terkait.)*
+- **Alat yang Digunakan:** Claude (Claude Code)
+- **Bagian yang Dibantu AI:**
+  - *Drafting* penyesuaian tampilan halaman Minat & Kontak dengan versi web dan modul lain (tab peran, *chip* status, kolom pencarian, kartu minat, serta label dan catatan status).
+  - Eksplorasi opsi perbaikan *bug* modul Minat berdasarkan hasil audit aplikasi Bakara (*error* saat *offline*, pengecekan status HTTP saat membatalkan minat, penanganan sesi kedaluwarsa 401, normalisasi nomor WhatsApp `08...` menjadi `628...`, serta pencegahan dialog ganda saat tombol ditekan berulang).
+  - Pembuatan kerangka awal *unit test* dan *widget test* untuk `MinatService`, normalisasi nomor WhatsApp, dan halaman Minat & Kontak.
+  - Bantuan draf kode animasi intro logo Bakara saat aplikasi dibuka dan di halaman Masuk.
+  - Asistensi alur kerja Git saat sinkronisasi *branch* dengan `main` dan identifikasi *merge conflict*.
+- **Strategi *Prompt*:** Menyertakan berkas audit *bug* dan tangkapan layar referensi desain yang sudah disiapkan, meminta AI menarik `main` terbaru dan membatasi perubahan hanya pada modul Minat agar modul anggota lain tidak tersentuh, lalu meninjau ulang seluruh baris kode secara manual dan memverifikasinya lewat `flutter analyze` serta `flutter test`.
+- **Keterbatasan AI:**
+  - *Perubahan di luar modul:* `dart format` dan `flutter pub get` sempat ikut mengubah berkas di luar modul Minat (halaman autentikasi dan berkas *plugin registrant*), sehingga saya periksa lewat `git diff` dan kembalikan secara manual sebelum *commit*.
+  - *Bentrok dengan perubahan tim:* draf animasi intro sempat membuat tes milik anggota lain gagal karena layar *splash* baru dan bentrok dengan `InfoFooterLinks` di halaman Masuk dari `main`, sehingga saya sesuaikan ulang kodenya agar keduanya tetap berjalan.
+  - *Perbaikan awal belum tuntas:* saran perbaikan pertama dari AI untuk *error* pada tab yang tidak aktif ternyata belum cukup ketika koneksi gagal sangat cepat; celah ini saya temukan saat menguji lewat *widget test*, lalu logikanya saya perbaiki sendiri.
 
 ### Nurul Zakyah Ovi — Modul Rating & Ulasan
 - **Alat yang Digunakan:** Google Antigravity
