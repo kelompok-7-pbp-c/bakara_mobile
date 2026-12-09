@@ -240,33 +240,66 @@ class _MyReviewsPageState extends State<MyReviewsPage>
 
   Widget _buildDiterimaTab() {
     final items = _filteredDiterima;
-    return Column(
-      children: [
-        RatingSummaryCard(
-          reviews: _diterimaAll,
-          selectedRating: _selectedRating,
-          onSelectRating: (star) => setState(() => _selectedRating = star),
-        ),
-        const Divider(height: 1, color: AppColors.borderLight),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _loadAll,
-            child: items.isEmpty
-                ? _buildEmpty(
-                    _selectedRating != null
-                        ? 'Belum ada ulasan $_selectedRating bintang.'
-                        : 'Belum ada ulasan yang diterima.',
-                  )
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => ReviewCard(review: items[i]),
-                  ),
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          RatingSummaryCard(
+            reviews: _diterimaAll,
+            selectedRating: _selectedRating,
+            onSelectRating: (star) => setState(() => _selectedRating = star),
           ),
-        ),
-      ],
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 28,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.backgroundWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.rate_review_outlined,
+                      size: 36,
+                      color: AppColors.textSecondarySlate,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _selectedRating != null
+                          ? 'Belum ada ulasan $_selectedRating bintang.'
+                          : 'Belum ada ulasan yang diterima.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondarySlate,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    ReviewCard(review: items[i]),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
