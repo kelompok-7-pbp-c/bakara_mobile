@@ -150,7 +150,12 @@ class TransaksiService {
       if (e.unauthorized || request.token != usedToken || !request.loggedIn) {
         rethrow;
       }
-      final cached = await _loadCached(key, trimmedSearch);
+      final cached = await _loadCached(
+        usedToken,
+        peran: peran,
+        status: status,
+        searchQuery: trimmedSearch,
+      );
       if (cached != null) {
         return TransaksiFetchResult(items: cached, isFromCache: true);
       }
@@ -159,23 +164,61 @@ class TransaksiService {
       if (request.token != usedToken || !request.loggedIn) {
         rethrow;
       }
-      final cached = await _loadCached(key, trimmedSearch);
+      final cached = await _loadCached(
+        usedToken,
+        peran: peran,
+        status: status,
+        searchQuery: trimmedSearch,
+      );
       if (cached != null) {
         return TransaksiFetchResult(items: cached, isFromCache: true);
       }
-      rethrow;
+      throw const TransaksiException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.',
+      );
     }
   }
 
   static Future<List<Transaksi>?> _loadCached(
-    String key,
-    String searchQuery,
-  ) async {
+    String? token, {
+    required String peran,
+    required String status,
+    required String searchQuery,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(key);
+      final exactKey = _cacheKey(token, peran, status);
+      var raw = prefs.getString(exactKey);
+      var usedAllFallback = false;
+
+      if ((raw == null || raw.isEmpty) &&
+          (peran != 'semua' || status != 'semua')) {
+        raw = prefs.getString(_cacheKey(token, 'semua', 'semua'));
+        usedAllFallback = raw != null && raw.isNotEmpty;
+      }
+
       if (raw == null || raw.isEmpty) return null;
       var items = transaksiFromJson(raw);
+
+      if (usedAllFallback) {
+        if (peran == 'penjual') {
+          items = items.where((t) => t.isPenjual).toList();
+        } else if (peran == 'pembeli') {
+          items = items.where((t) => !t.isPenjual).toList();
+        }
+
+        if (status.isNotEmpty && status != 'semua') {
+          final allowedStatuses = status
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toSet();
+          items = items
+              .where((t) => allowedStatuses.contains(t.status))
+              .toList();
+        }
+      }
+
       if (searchQuery.isNotEmpty) {
         final q = searchQuery.toLowerCase();
         items = items
@@ -244,8 +287,12 @@ class TransaksiService {
             ? response['message'].toString()
             : 'Gagal memproses aksi transaksi.',
       };
-    } catch (e) {
-      return {'success': false, 'message': 'Terjadi kesalahan koneksi: $e'};
+    } catch (_) {
+      return {
+        'success': false,
+        'message':
+            'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.',
+      };
     }
   }
 }
