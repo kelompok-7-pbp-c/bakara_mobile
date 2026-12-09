@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../services/bakara_request.dart';
 import '../../transaksi/models/transaksi.dart';
 import '../../transaksi/services/transaksi_service.dart';
+import '../../widgets/bakara_app_bar.dart';
 import '../models/review.dart';
 import '../services/review_service.dart';
 import '../widgets/rating_summary_card.dart';
@@ -187,54 +188,82 @@ class _MyReviewsPageState extends State<MyReviewsPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundWhite,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: AppColors.primaryNavy),
-        title: const Text(
-          'Rating & Ulasan',
-          style: TextStyle(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.w800,
-            fontSize: 20,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Segarkan',
-            onPressed: _isLoading || _isMutating ? null : _loadAll,
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primaryNavy,
-          unselectedLabelColor: AppColors.textSecondarySlate,
-          indicatorColor: AppColors.accentYellow,
-          indicatorWeight: 3,
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-          tabs: [
-            Tab(text: 'Diterima (${_diterimaAll.length})'),
-            Tab(text: 'Diberikan (${_diberikan.length})'),
-            Tab(text: 'Menunggu (${_menunggu.length})'),
-          ],
-        ),
+      appBar: BakaraAppBar(
+        showBackButton: true,
+        onReviewSubmitted: _loadAll,
       ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primaryNavy),
-            )
-          : _error != null
-              ? _buildError(_error!)
-              : TabBarView(
+      body: Column(
+        children: [
+          Container(
+            color: AppColors.backgroundWhite,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 48),
+                      const Expanded(
+                        child: Text(
+                          'Rating & Ulasan',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.primaryNavy,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          color: AppColors.primaryNavy,
+                        ),
+                        tooltip: 'Segarkan',
+                        onPressed: _isLoading || _isMutating ? null : _loadAll,
+                      ),
+                    ],
+                  ),
+                ),
+                TabBar(
                   controller: _tabController,
-                  children: [
-                    _buildDiterimaTab(),
-                    _buildDiberikanTab(),
-                    _buildMenungguTab(),
+                  labelColor: AppColors.primaryNavy,
+                  unselectedLabelColor: AppColors.textSecondarySlate,
+                  indicatorColor: AppColors.accentYellow,
+                  indicatorWeight: 3,
+                  labelStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  tabs: [
+                    Tab(text: 'Diterima (${_diterimaAll.length})'),
+                    Tab(text: 'Diberikan (${_diberikan.length})'),
+                    Tab(text: 'Menunggu (${_menunggu.length})'),
                   ],
                 ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryNavy,
+                    ),
+                  )
+                : _error != null
+                    ? _buildError(_error!)
+                    : TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildDiterimaTab(),
+                          _buildDiberikanTab(),
+                          _buildMenungguTab(),
+                        ],
+                      ),
+          ),
+        ],
+      ),
     );
   }
 

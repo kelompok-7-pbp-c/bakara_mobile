@@ -18,6 +18,8 @@ class BakaraAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.onNavigateTo,
     this.refreshListenable,
     this.onReviewSubmitted,
+    this.showBackButton = false,
+    this.onBack,
   });
 
   final ValueChanged<int>? onNavigateTo;
@@ -25,6 +27,8 @@ class BakaraAppBar extends StatefulWidget implements PreferredSizeWidget {
 
   /// Dipanggil setelah ulasan terkirim lewat notifikasi, mis. untuk memuat ulang tab Transaksi.
   final VoidCallback? onReviewSubmitted;
+  final bool showBackButton;
+  final VoidCallback? onBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -183,13 +187,27 @@ class _BakaraAppBarState extends State<BakaraAppBar>
       shadowColor: AppColors.shadowColor,
       surfaceTintColor: Colors.transparent,
 
-      leading: Builder(
-        builder: (ctx) => IconButton(
-          icon: const Icon(Icons.menu, color: AppColors.primaryNavy),
-          tooltip: 'Menu',
-          onPressed: () => Scaffold.of(ctx).openDrawer(),
-        ),
-      ),
+      leading: widget.showBackButton
+          ? IconButton(
+              icon: const Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.primaryNavy,
+              ),
+              tooltip: 'Kembali',
+              onPressed: widget.onBack ?? () => Navigator.maybePop(context),
+            )
+          : Builder(
+              builder: (ctx) {
+                if (Scaffold.maybeOf(ctx)?.hasDrawer != true) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  icon: const Icon(Icons.menu, color: AppColors.primaryNavy),
+                  tooltip: 'Menu',
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                );
+              },
+            ),
 
       centerTitle: true,
       title: Image.asset(
